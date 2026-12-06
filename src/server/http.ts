@@ -225,6 +225,11 @@ async function readJsonObject(req: http.IncomingMessage): Promise<Record<string,
 
     req.on('error', (err) => fail(err));
     req.on('aborted', () => fail(new HttpError(400, 'REQUEST_ABORTED', 'Request aborted')));
+    req.on('close', () => {
+      if (!settled && !req.complete) {
+        fail(new HttpError(400, 'REQUEST_ABORTED', 'Request closed before body completed'));
+      }
+    });
   });
 
   const text = bodyBuf.toString('utf8');
@@ -568,6 +573,7 @@ async function handleApiRequest(
     }
     const results = executeSql(db, body.sql, {
       wrapInTransaction: Boolean(body.wrapInTransaction),
+      readonly: manager.getMeta().readonly,
     });
     sendJson(res, 200, { results });
     return;

@@ -10,7 +10,7 @@ import type {
   SqlStatementResult,
   TableSchema,
 } from '../shared/types.js';
-import { HttpError } from './db-registry.js';
+import { ForbiddenError, HttpError } from './db-registry.js';
 import { getSchemaSnapshot, getTableSchema } from './introspect.js';
 import {
   decodeInputValue,
@@ -329,9 +329,11 @@ function getWritableTable(
   return { table, rowIdInfo };
 }
 
-function extractLeadingKeyword(sql: string): string {
+function extractSqlKeywords(sql: string, limit: number): string[] {
+  const keywords: string[] = [];
   let i = 0;
-  while (i < sql.length) {
+
+  while (i < sql.length && keywords.length < limit) {
     const ch = sql[i];
     if (/\s/.test(ch)) {
       i++;
@@ -348,14 +350,33 @@ function extractLeadingKeyword(sql: string): string {
       i += 2;
       continue;
     }
-    break;
+    if (!/[A-Za-z_]/.test(ch)) {
+      break;
+    }
+    let end = i + 1;
+    while (end < sql.length && /[A-Za-z0-9_]/.test(sql[end])) {
+      end++;
+    }
+    keywords.push(sql.slice(i, end).toUpperCase());
+    i = end;
   }
 
-  let end = i;
-  while (end < sql.length && /[A-Za-z_]/.test(sql[end])) {
-    end++;
+  return keywords;
+}
+
+function extractLeadingKeyword(sql: string): string {
+  return extractSqlKeywords(sql, 1)[0] ?? '';
+}
+
+function extractEffectiveStatementKeyword(sql: string): string {
+  const keywords = extractSqlKeywords(sql, 4);
+  if (keywords[0] === 'EXPLAIN') {
+    if (keywords[1] === 'QUERY' && keywords[2] === 'PLAN') {
+      return keywords[3] ?? '';
+    }
+    return keywords[1] ?? '';
   }
-  return sql.slice(i, end).toUpperCase();
+  return keywords[0] ?? '';
 }
 
 /**
@@ -784,11 +805,23 @@ export function lookupFkRows(
 export function executeSql(
   db: DatabaseSync,
   sql: string,
-  opts?: { wrapInTransaction?: boolean },
+  opts?: { wrapInTransaction?: boolean; readonly?: boolean },
 ): SqlStatementResult[] {
   const statements = splitSqlStatements(sql);
   if (statements.length === 0) {
     return [];
+  }
+
+  if (opts?.readonly) {
+    for (const stmtSql of statements) {
+      const keyword = extractEffectiveStatementKeyword(stmtSql);
+      if (keyword === 'ATTACH' || keyword === 'DETACH') {
+        throw new ForbiddenError(
+          'ATTACH/DETACH is forbidden in --readonly mode',
+          'READONLY_MODE',
+        );
+      }
+    }
   }
 
   const runStatements = (): SqlStatementResult[] => {

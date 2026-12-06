@@ -226,6 +226,15 @@
     }
   }
 
+  async function handleDbSwitch(targetPath: string) {
+    dbErr = null;
+    try {
+      await studio.selectDatabase('switch', targetPath);
+    } catch (err) {
+      dbErr = err instanceof Error ? err.message : 'Failed to switch database';
+    }
+  }
+
   async function runConfirm() {
     if (!studio.confirm || confirmBusy) return;
     confirmBusy = true;
@@ -589,8 +598,9 @@
         <div class="flex gap-1.5">
           <button
             type="button"
+            disabled={studio.isReadonly}
             onclick={() => (dbAction = 'open')}
-            class="flex-1 py-1.5 rounded border font-medium cursor-pointer"
+            class="flex-1 py-1.5 rounded border font-medium cursor-pointer disabled:opacity-40"
             style={dbAction === 'open'
               ? 'background: var(--accent-soft); border-color: var(--accent); color: var(--accent);'
               : 'background: var(--surface-2); border-color: var(--border); color: var(--muted);'}
@@ -612,9 +622,10 @@
 
         <input
           type="text"
+          disabled={studio.isReadonly}
           bind:value={dbPath}
           placeholder={dbAction === 'create' ? './studio.db' : './path/to/file.sqlite'}
-          class="w-full h-8 px-2.5 rounded border font-mono-code outline-none"
+          class="w-full h-8 px-2.5 rounded border font-mono-code outline-none disabled:opacity-40"
           style="background: var(--surface-2); border-color: var(--border); color: var(--text);"
         />
 
@@ -625,7 +636,7 @@
               {#each studio.meta.databases as db (db.path)}
                 <button
                   type="button"
-                  onclick={() => void studio.selectDatabase('switch', db.path)}
+                  onclick={() => void handleDbSwitch(db.path)}
                   class="w-full px-2.5 py-1.5 rounded border text-left flex items-center justify-between cursor-pointer"
                   style={db.path === studio.meta.activePath
                     ? 'background: var(--accent-soft); border-color: var(--accent); color: var(--accent);'
@@ -654,7 +665,7 @@
           </button>
           <button
             type="submit"
-            disabled={dbSubmitting || !dbPath.trim()}
+            disabled={studio.isReadonly || dbSubmitting || !dbPath.trim()}
             class="h-8 px-4 rounded font-semibold cursor-pointer disabled:opacity-50"
             style="background: var(--accent); color: var(--accent-fg);"
           >

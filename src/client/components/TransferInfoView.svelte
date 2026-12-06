@@ -386,7 +386,7 @@
                 </tr>
               </thead>
               <tbody>
-                {#each preview.headers as h, idx (h)}
+                {#each preview.headers as h, idx (idx)}
                   {@const skipped = columnMap[h] === ''}
                   <tr class="border-b last:border-b-0" style="border-color: var(--border);">
                     <td class="px-3 py-1.5 font-mono-code">{h}</td>
@@ -444,7 +444,7 @@
               <table class="w-full text-left border-collapse">
                 <thead>
                   <tr class="border-b" style="border-color: var(--border); background: var(--surface-2);">
-                    {#each preview.headers as h (h)}
+                    {#each preview.headers as h, ci (ci)}
                       <th class="px-2.5 py-1.5 font-mono-code whitespace-nowrap">{h}</th>
                     {/each}
                   </tr>

@@ -99,8 +99,9 @@
                 <div class="flex gap-1 text-xs">
                   <button
                     type="button"
+                    disabled={studio.isReadonly}
                     onclick={() => (dbAction = 'open')}
-                    class="flex-1 py-1 rounded border font-medium cursor-pointer"
+                    class="flex-1 py-1 rounded border font-medium cursor-pointer disabled:opacity-40"
                     style={dbAction === 'open'
                       ? 'background: var(--accent-soft); border-color: var(--accent); color: var(--accent);'
                       : 'background: var(--surface-2); border-color: var(--border); color: var(--muted);'}
@@ -122,9 +123,10 @@
 
                 <input
                   type="text"
+                  disabled={studio.isReadonly}
                   bind:value={dbPathInput}
                   placeholder={dbAction === 'create' ? './new-app.db' : './path/to/file.db'}
-                  class="w-full h-8 px-2.5 rounded border text-xs font-mono-code outline-none"
+                  class="w-full h-8 px-2.5 rounded border text-xs font-mono-code outline-none disabled:opacity-40"
                   style="background: var(--surface-2); border-color: var(--border); color: var(--text);"
                 />
                 <div class="text-[11px] truncate" style="color: var(--muted);" title={studio.meta.cwd}>
@@ -138,7 +140,7 @@
                 <div class="flex justify-end gap-2">
                   <button
                     type="submit"
-                    disabled={dbSubmitting || !dbPathInput.trim()}
+                    disabled={studio.isReadonly || dbSubmitting || !dbPathInput.trim()}
                     class="h-7 px-3 rounded text-xs font-medium cursor-pointer disabled:opacity-50"
                     style="background: var(--accent); color: var(--accent-fg);"
                   >

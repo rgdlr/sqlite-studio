@@ -13,7 +13,7 @@ import {
   lookupFkRows,
   executeSql,
 } from '../src/server/crud.js';
-import { HttpError } from '../src/server/db-registry.js';
+import { ForbiddenError, HttpError } from '../src/server/db-registry.js';
 
 function createTempDir(prefix = 'sqlite-studio-crud-'): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -524,6 +524,22 @@ describe('crud', () => {
             'code' in err &&
             (err as { code?: string }).code === 'ERR_SQLITE_ERROR',
         );
+
+        for (const stmt of [
+          "ATTACH DATABASE ':memory:' AS extra;",
+          'DETACH DATABASE main;',
+          "EXPLAIN ATTACH DATABASE ':memory:' AS extra;",
+          "/* c */ EXPLAIN QUERY PLAN ATTACH DATABASE ':memory:' AS extra;",
+          "SELECT 1; ATTACH DATABASE ':memory:' AS extra;",
+        ]) {
+          assert.throws(
+            () => executeSql(roDb, stmt, { readonly: true }),
+            (err: unknown) =>
+              err instanceof ForbiddenError &&
+              err.status === 403 &&
+              err.code === 'READONLY_MODE',
+          );
+        }
       } finally {
         roDb.close();
       }

@@ -42,6 +42,42 @@ function assertNonEmptyString(value: unknown, label: string): string {
   return value.trim();
 }
 
+function assertOptionalString(value: unknown, label: string): void {
+  if (value !== undefined && value !== null && typeof value !== 'string') {
+    throw new HttpError(400, 'INVALID_DDL', `${label} must be a string`);
+  }
+  if (typeof value === 'string' && value.includes('\0')) {
+    throw new HttpError(400, 'INVALID_DDL', `${label} cannot contain null bytes`);
+  }
+}
+
+function validateColumnDraft(raw: unknown): asserts raw is ColumnDraft {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new HttpError(400, 'INVALID_DDL', 'Column definition must be an object');
+  }
+  const col = raw as Record<string, unknown>;
+  assertNonEmptyString(col.name, 'Column name');
+  assertOptionalString(col.originalName, 'Original column name');
+  if (col.type !== undefined && typeof col.type !== 'string') {
+    throw new HttpError(400, 'INVALID_DDL', 'Column type must be a string');
+  }
+  if (typeof col.type === 'string' && col.type.includes('\0')) {
+    throw new HttpError(400, 'INVALID_DDL', 'Column type cannot contain null bytes');
+  }
+  assertOptionalString(col.dfltValue, 'Column default value');
+  assertOptionalString(col.check, 'Column check constraint');
+  if (col.references !== undefined && col.references !== null) {
+    if (typeof col.references !== 'object' || Array.isArray(col.references)) {
+      throw new HttpError(400, 'INVALID_DDL', 'Column references must be an object or null');
+    }
+    const ref = col.references as Record<string, unknown>;
+    assertNonEmptyString(ref.table, 'Referenced table');
+    assertOptionalString(ref.column, 'Referenced column');
+    assertOptionalString(ref.onUpdate, 'Foreign key ON UPDATE action');
+    assertOptionalString(ref.onDelete, 'Foreign key ON DELETE action');
+  }
+}
+
 function toDdlHttpError(err: unknown): HttpError {
   if (err instanceof HttpError) {
     return err;
@@ -228,7 +264,8 @@ function buildCreateTableSql(opts: CreateTableSqlOptions): string {
 
   const seenNames = new Set<string>();
   for (const col of opts.columns) {
-    const colName = assertNonEmptyString(col.name, 'Column name');
+    validateColumnDraft(col);
+    const colName = col.name.trim();
     const key = colName.toLowerCase();
     if (seenNames.has(key)) {
       throw new HttpError(400, 'INVALID_DDL', `Duplicate column name: ${colName}`);
@@ -261,7 +298,7 @@ function buildCreateTableSql(opts: CreateTableSqlOptions): string {
         'AUTOINCREMENT requires a single-column PRIMARY KEY',
       );
     }
-    if (autoincCols[0].type.trim().toUpperCase() !== 'INTEGER') {
+    if ((autoincCols[0].type ?? '').trim().toUpperCase() !== 'INTEGER') {
       throw new HttpError(
         400,
         'INVALID_DDL',
@@ -291,9 +328,18 @@ function buildCreateTableSql(opts: CreateTableSqlOptions): string {
     definitions.push(`PRIMARY KEY (${pkList})`);
   }
 
-  if (opts.checks) {
+  if (opts.checks !== undefined) {
+    if (!Array.isArray(opts.checks)) {
+      throw new HttpError(400, 'INVALID_DDL', 'Table checks must be an array of strings');
+    }
     for (const checkExpr of opts.checks) {
-      if (typeof checkExpr === 'string' && checkExpr.trim().length > 0) {
+      if (typeof checkExpr !== 'string') {
+        throw new HttpError(400, 'INVALID_DDL', 'Table check constraint must be a string');
+      }
+      if (checkExpr.includes('\0')) {
+        throw new HttpError(400, 'INVALID_DDL', 'Table check constraint cannot contain null bytes');
+      }
+      if (checkExpr.trim().length > 0) {
         definitions.push(formatCheckClause(checkExpr));
       }
     }
@@ -327,6 +373,9 @@ export function createTable(
   input: TableCreateInput,
   preview = false,
 ): { sql: string; executed: boolean } {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    throw new HttpError(400, 'INVALID_DDL', 'Table definition must be an object');
+  }
   const sql = buildCreateTableSql({
     tableName: input.name,
     columns: input.columns,
@@ -965,7 +1014,10 @@ function executeSafeRebuild(
   },
   preview: boolean,
 ): { sql: string; executed: boolean; rebuilt: true } {
-  const targetName = opts.newName ? assertNonEmptyString(opts.newName, 'New table name') : schema.name;
+  const targetName =
+    opts.newName !== undefined && opts.newName !== null
+      ? assertNonEmptyString(opts.newName, 'New table name')
+      : schema.name;
   const withoutRowid = opts.withoutRowid ?? schema.withoutRowid;
   const strict = opts.strict ?? schema.strict;
   const tempName = `__sqlite_studio_tmp_${crypto.randomUUID().replace(/-/g, '')}`;
@@ -1173,6 +1225,9 @@ export function alterTable(
   input: TableAlterInput,
   preview = false,
 ): { sql: string; executed: boolean; rebuilt: boolean } {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    throw new HttpError(400, 'INVALID_DDL', 'Alter table payload must be an object');
+  }
   const schema = getTableSchema(db, assertNonEmptyString(tableName, 'Table name'));
 
   switch (input.action) {
@@ -1190,7 +1245,8 @@ export function alterTable(
     }
 
     case 'addColumn': {
-      const colName = assertNonEmptyString(input.column.name, 'Column name');
+      validateColumnDraft(input.column);
+      const colName = input.column.name.trim();
       if (schema.columns.some((c) => c.name.toLowerCase() === colName.toLowerCase())) {
         throw new HttpError(409, 'COLUMN_EXISTS', `Column already exists: ${colName}`);
       }
@@ -1282,10 +1338,8 @@ export function alterTable(
 
     case 'alterColumn': {
       const originalName = assertNonEmptyString(input.originalName, 'Original column name');
-      if (!input.column || typeof input.column !== 'object') {
-        throw new HttpError(400, 'INVALID_DDL', 'Column definition is required');
-      }
-      const newName = assertNonEmptyString(input.column.name, 'Column name');
+      validateColumnDraft(input.column);
+      const newName = input.column.name.trim();
       const origCol = schema.columns.find(
         (c) => c.name.toLowerCase() === originalName.toLowerCase(),
       );

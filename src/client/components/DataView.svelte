@@ -138,7 +138,7 @@
     return pk?.name ?? 'rowid';
   }
 
-  async function fetchRows() {
+  async function fetchRows(allowPageClamp = true) {
     const tableName = studio.activeTable;
     if (!tableName) {
       rowsPage = null;
@@ -156,6 +156,11 @@
         filters: filters.length > 0 ? filters : undefined,
       });
       if (studio.activeTable !== tableName) return;
+      if (allowPageClamp && res.total > 0 && res.rows.length === 0 && page > 1) {
+        page = Math.max(1, Math.ceil(res.total / res.pageSize));
+        await fetchRows(false);
+        return;
+      }
       rowsPage = res;
       selectedIndices = [];
       editingCell = null;
@@ -281,6 +286,7 @@
 
   function startEditCell(rowIdx: number, col: ColumnInfo, val: CellValue) {
     if (!canMutate || col.hidden !== 0 || isBlobValue(val)) return;
+    if (editingCell?.rowIdx === rowIdx && editingCell?.colName === col.name) return;
     editingCell = {
       rowIdx,
       colName: col.name,
@@ -925,7 +931,7 @@
                             {#if fkLookupLoading}
                               <div class="p-2" style="color: var(--muted);">Loading...</div>
                             {:else}
-                              {#each fkOptions as item (item.label)}
+                              {#each fkOptions as item, idx (idx)}
                                 <button
                                   type="button"
                                   onmousedown={(e) => e.preventDefault()}
@@ -1260,7 +1266,7 @@
                     class="max-h-32 overflow-auto rounded border text-xs"
                     style="background: var(--surface-2); border-color: var(--border);"
                   >
-                    {#each fkOptions as item (item.label)}
+                    {#each fkOptions as item, idx (idx)}
                       <button
                         type="button"
                         onclick={() => {

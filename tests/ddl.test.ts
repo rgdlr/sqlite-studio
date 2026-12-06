@@ -882,5 +882,55 @@ describe('ddl engine', () => {
       assert.match(dropTableRes.sql, /DROP TABLE "items"/);
       assert.equal(getSchemaSnapshot(db).tables.length, 0);
     });
+
+    it('throws HttpError 400 INVALID_DDL for malformed nested DDL fields', () => {
+      const invalidCreateInputs: unknown[] = [
+        { name: 'bad_null_col', columns: [null] },
+        { name: 'bad_type', columns: [{ name: 'a', type: 123 }] },
+        { name: 'bad_dflt', columns: [{ name: 'a', type: 'TEXT', dfltValue: 42 }] },
+        { name: 'bad_check', columns: [{ name: 'a', type: 'TEXT', check: { expr: '1' } }] },
+        {
+          name: 'bad_ref_col',
+          columns: [{ name: 'a', type: 'INTEGER', references: { table: 'items', column: 99 } }],
+        },
+        { name: 'bad_table_checks', columns: [{ name: 'a', type: 'INTEGER' }], checks: [123] },
+      ];
+
+      for (const payload of invalidCreateInputs) {
+        assert.throws(
+          () => createTable(db, payload as Parameters<typeof createTable>[1]),
+          (err: unknown) =>
+            err instanceof HttpError && err.status === 400 && err.code === 'INVALID_DDL',
+        );
+      }
+
+      const invalidAlterInputs: unknown[] = [
+        { action: 'addColumn', column: null },
+        { action: 'addColumn', column: { name: 'x', type: 123 } },
+        { action: 'alterColumn', originalName: 'name', column: null },
+        {
+          action: 'alterColumn',
+          originalName: 'name',
+          column: { name: 'name', type: 'TEXT', dfltValue: 10 },
+        },
+        {
+          action: 'alterColumn',
+          originalName: 'name',
+          column: { name: 'name', type: 'TEXT', check: 5 },
+        },
+        {
+          action: 'rebuild',
+          columns: [null],
+        },
+      ];
+
+      for (const payload of invalidAlterInputs) {
+        assert.throws(
+          () => alterTable(db, 'items', payload as Parameters<typeof alterTable>[2]),
+          (err: unknown) =>
+            err instanceof HttpError && err.status === 400 && err.code === 'INVALID_DDL',
+        );
+      }
+    });
   });
 });

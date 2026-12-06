@@ -134,7 +134,7 @@
                             <Icon name="key" size={11} />
                           </span>
                         {:else if fk}
-                          <span style="color: var(--accent);" title={`FK → ${fk.table}.${fk.to}`}>
+                          <span style="color: var(--accent);" title={fk.to ? `FK → ${fk.table}.${fk.to}` : `FK → ${fk.table}`}>
                             <Icon name="link" size={11} />
                           </span>
                         {/if}

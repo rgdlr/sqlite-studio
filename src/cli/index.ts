@@ -81,7 +81,7 @@ function resolveClientDir(override?: string): string {
     return path.resolve(override);
   }
   const builtSibling = fileURLToPath(new URL('../client', import.meta.url));
-  if (fs.existsSync(builtSibling)) {
+  if (fs.existsSync(path.join(builtSibling, 'assets'))) {
     return builtSibling;
   }
   return fileURLToPath(new URL('../../dist/client', import.meta.url));

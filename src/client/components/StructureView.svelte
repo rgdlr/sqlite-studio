@@ -15,22 +15,26 @@
   let renamingTable = $state(false);
   let newTableName = $state('');
 
+  function defaultAddCol() {
+    return {
+      name: '',
+      type: 'TEXT',
+      notnull: false,
+      unique: false,
+      pk: false,
+      dfltValue: '',
+      check: '',
+      fkEnabled: false,
+      fkTable: '',
+      fkColumn: '',
+      fkOnUpdate: 'NO ACTION',
+      fkOnDelete: 'NO ACTION',
+    };
+  }
+
   // Add Column form
   let addColOpen = $state(false);
-  let addCol = $state({
-    name: '',
-    type: 'TEXT',
-    notnull: false,
-    unique: false,
-    pk: false,
-    dfltValue: '',
-    check: '',
-    fkEnabled: false,
-    fkTable: '',
-    fkColumn: '',
-    fkOnUpdate: 'NO ACTION',
-    fkOnDelete: 'NO ACTION',
-  });
+  let addCol = $state(defaultAddCol());
 
   // Edit Column form
   let editColTarget = $state<string | null>(null);
@@ -63,6 +67,7 @@
     void studio.activeTable;
     renamingTable = false;
     addColOpen = false;
+    addCol = defaultAddCol();
     editColTarget = null;
     addIdxOpen = false;
     actionErr = null;
@@ -130,6 +135,7 @@
         onConfirm: async () => {
           await api.alterTable(tblName, input, false);
           addColOpen = false;
+          addCol = defaultAddCol();
           editColTarget = null;
           renamingTable = false;
           await studio.loadSchema(opts.preferredAfter ?? tblName);

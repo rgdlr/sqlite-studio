@@ -88,8 +88,9 @@
           <div class="flex gap-1.5">
             <button
               type="button"
+              disabled={studio.isReadonly}
               onclick={() => (welcomeAction = 'open')}
-              class="flex-1 py-1.5 rounded-md border font-medium cursor-pointer"
+              class="flex-1 py-1.5 rounded-md border font-medium cursor-pointer disabled:opacity-40"
               style={welcomeAction === 'open'
                 ? 'background: var(--accent-soft); border-color: var(--accent); color: var(--accent);'
                 : 'background: var(--surface-2); border-color: var(--border); color: var(--muted);'}
@@ -111,9 +112,10 @@
 
           <input
             type="text"
+            disabled={studio.isReadonly}
             bind:value={welcomePath}
             placeholder={welcomeAction === 'create' ? './studio.db' : './path/to/database.sqlite'}
-            class="w-full h-9 px-3 rounded-md border font-mono-code outline-none"
+            class="w-full h-9 px-3 rounded-md border font-mono-code outline-none disabled:opacity-40"
             style="background: var(--surface-2); border-color: var(--border); color: var(--text);"
           />
 
@@ -123,7 +125,7 @@
 
           <button
             type="submit"
-            disabled={welcomeSubmitting || !welcomePath.trim()}
+            disabled={studio.isReadonly || welcomeSubmitting || !welcomePath.trim()}
             class="w-full h-9 rounded-md font-semibold cursor-pointer disabled:opacity-50"
             style="background: var(--accent); color: var(--accent-fg);"
           >

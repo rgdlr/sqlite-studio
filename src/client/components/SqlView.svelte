@@ -53,7 +53,9 @@
     const first: QueryTab = {
       id: 'tab-1',
       title: 'Query 1',
-      sql: studio.activeTable ? `SELECT * FROM "${studio.activeTable}" LIMIT 100;` : 'SELECT sqlite_version();',
+      sql: studio.activeTable
+        ? `SELECT * FROM "${studio.activeTable.replace(/"/g, '""')}" LIMIT 100;`
+        : 'SELECT sqlite_version();',
     };
     return { tabs: [first], activeId: first.id };
   }

@@ -351,6 +351,22 @@ describe('createStudioServer HTTP API & Security Guards', () => {
         });
         assert.equal(writeQueryRes.status, 400);
 
+        const attachRes = await fetch(`${baseUrl}/api/query`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sql: `ATTACH DATABASE '${secondDbPath.replace(/'/g, "''")}' AS ext;` }),
+        });
+        assert.equal(attachRes.status, 403);
+        const attachJson = (await attachRes.json()) as { code: string };
+        assert.equal(attachJson.code, 'READONLY_MODE');
+
+        const explainAttachRes = await fetch(`${baseUrl}/api/query`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sql: "EXPLAIN ATTACH DATABASE ':memory:' AS ext;" }),
+        });
+        assert.equal(explainAttachRes.status, 403);
+
         const exportQueryRes = await fetch(`${baseUrl}/api/export/query`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -505,6 +521,35 @@ describe('createStudioServer HTTP API & Security Guards', () => {
         assert.equal(badSqlRes.status, 400);
         const badSqlJson = (await badSqlRes.json()) as { code: string };
         assert.equal(badSqlJson.code, 'SQLITE_ERROR');
+
+        // Malformed nested DDL payloads return 400 INVALID_DDL (never 500)
+        const malformedCreateRes = await fetch(`${baseUrl}/api/schema/tables`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: 'malformed_tbl', columns: [null] }),
+        });
+        assert.equal(malformedCreateRes.status, 400);
+        assert.equal(((await malformedCreateRes.json()) as { code: string }).code, 'INVALID_DDL');
+
+        const malformedAddColRes = await fetch(`${baseUrl}/api/schema/tables/users`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'addColumn', column: null }),
+        });
+        assert.equal(malformedAddColRes.status, 400);
+        assert.equal(((await malformedAddColRes.json()) as { code: string }).code, 'INVALID_DDL');
+
+        const malformedAlterColRes = await fetch(`${baseUrl}/api/schema/tables/users`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'alterColumn',
+            originalName: 'name',
+            column: { name: 'name', type: 'TEXT', references: { table: 'users', column: 123 } },
+          }),
+        });
+        assert.equal(malformedAlterColRes.status, 400);
+        assert.equal(((await malformedAlterColRes.json()) as { code: string }).code, 'INVALID_DDL');
 
         // POST /api/schema/tables (preview + create)
         const previewRes = await fetch(`${baseUrl}/api/schema/tables?preview=true`, {
