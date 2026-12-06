@@ -525,7 +525,7 @@
     };
   }
 
-  async function submitAddRow(e: Event) {
+  async function submitAddRow(e: Event, keepOpen = false) {
     e.preventDefault();
     if (!studio.activeTable) return;
     addSubmitting = true;
@@ -544,8 +544,12 @@
         }
       }
       await api.insertRow(studio.activeTable, values);
-      addModalOpen = false;
       studio.showToast('Row inserted', 'success');
+      if (keepOpen) {
+        openAddRowModal();
+      } else {
+        addModalOpen = false;
+      }
       await Promise.all([fetchRows(), studio.loadSchema(studio.activeTable)]);
     } catch (err) {
       addError = err instanceof Error ? err.message : 'Insert failed';
@@ -1167,12 +1171,21 @@
   </div>
 </div>
 
-<!-- Add Row Modal -->
+<!-- Add Row Slide-over Drawer -->
 {#if addModalOpen}
-  <div class="st-backdrop">
-    <div class="st-modal max-w-xl max-h-[85vh]">
+  <div
+    class="st-drawer-backdrop"
+    role="presentation"
+    onclick={(e) => {
+      if (e.target === e.currentTarget && !addSubmitting) addModalOpen = false;
+    }}
+  >
+    <div class="st-drawer">
       <div class="st-modal-head">
-        <h3 class="text-sm font-semibold">Add Row to {studio.activeTable}</h3>
+        <div class="flex items-center gap-2 min-w-0">
+          <span style="color: var(--accent);"><Icon name="plus" size={15} /></span>
+          <h3 class="text-sm font-semibold truncate">New Row — {studio.activeTable}</h3>
+        </div>
         <button
           type="button"
           onclick={() => (addModalOpen = false)}
@@ -1183,58 +1196,83 @@
         </button>
       </div>
 
-      <form onsubmit={submitAddRow} class="flex-1 overflow-y-auto p-4 space-y-3 text-xs">
-        {#each visibleColumns as col (col.name)}
-          {@const field = addFields[col.name]}
-          {@const fk = fkMap.get(col.name)}
-          {#if field}
-            <div class="space-y-1">
-              <div class="flex items-center justify-between gap-2">
-                <label for={`add-${col.name}`} class="font-medium flex items-center gap-1.5">
-                  <span>{col.name}</span>
-                  <span class="font-mono-code text-[10px] uppercase" style="color: var(--muted);">
-                    {col.type || 'ANY'}
-                  </span>
-                  {#if col.notnull}
-                    <span class="text-[10px]" style="color: var(--danger);">NOT NULL</span>
-                  {/if}
-                </label>
+      <form onsubmit={(e) => void submitAddRow(e, false)} class="flex-1 flex flex-col min-h-0">
+        <div class="flex-1 overflow-y-auto p-4 space-y-3.5 text-xs">
+          {#each visibleColumns as col (col.name)}
+            {@const field = addFields[col.name]}
+            {@const fk = fkMap.get(col.name)}
+            {@const canAuto = col.dfltValue !== null || (col.pk > 0 && /int/i.test(col.type))}
+            {#if field}
+              <div class="space-y-1.5">
+                <div class="flex items-center justify-between gap-2">
+                  <label for={`add-${col.name}`} class="font-medium flex items-center gap-1.5 min-w-0">
+                    <span class="truncate">{col.name}</span>
+                    <span class="font-mono-code text-[10px] uppercase shrink-0" style="color: var(--muted);">
+                      {col.type || 'ANY'}
+                    </span>
+                    {#if col.notnull && !canAuto}
+                      <span class="text-[10px] font-semibold" style="color: var(--danger);" title="Required">*</span>
+                    {/if}
+                  </label>
 
-                <div class="flex items-center gap-1 text-[11px]">
-                  {#each ['value', 'null', 'default'] as mode (mode)}
-                    <button
-                      type="button"
-                      onclick={() => {
-                        addFields[col.name].mode = mode as AddFieldState['mode'];
-                      }}
-                      class="px-2 py-0.5 rounded border uppercase cursor-pointer"
-                      style={field.mode === mode
-                        ? 'background: var(--accent-soft); border-color: var(--accent); color: var(--accent);'
-                        : 'background: var(--surface-2); border-color: var(--border); color: var(--muted);'}
-                    >
-                      {mode}
-                    </button>
-                  {/each}
+                  <div class="flex items-center gap-1 text-[10px] shrink-0">
+                    {#if !col.notnull}
+                      <button
+                        type="button"
+                        onclick={() => {
+                          addFields[col.name].mode = field.mode === 'null' ? 'value' : 'null';
+                        }}
+                        class="px-1.5 py-0.5 rounded border font-mono-code cursor-pointer"
+                        style={field.mode === 'null'
+                          ? 'background: var(--accent-soft); border-color: var(--accent); color: var(--accent);'
+                          : 'background: var(--surface-2); border-color: var(--border); color: var(--muted);'}
+                        title="Set SQL NULL"
+                      >
+                        NULL
+                      </button>
+                    {/if}
+                    {#if canAuto}
+                      <button
+                        type="button"
+                        onclick={() => {
+                          addFields[col.name].mode = field.mode === 'default' ? 'value' : 'default';
+                        }}
+                        class="px-1.5 py-0.5 rounded border font-mono-code cursor-pointer"
+                        style={field.mode === 'default'
+                          ? 'background: var(--accent-soft); border-color: var(--accent); color: var(--accent);'
+                          : 'background: var(--surface-2); border-color: var(--border); color: var(--muted);'}
+                        title="Use column default / auto-increment"
+                      >
+                        AUTO
+                      </button>
+                    {/if}
+                  </div>
                 </div>
-              </div>
 
-              {#if field.mode === 'value'}
                 <div class="flex items-center gap-1.5">
                   <input
                     id={`add-${col.name}`}
                     type="text"
-                    bind:value={addFields[col.name].text}
-                    oninput={() => {
+                    value={field.mode === 'value' ? field.text : ''}
+                    oninput={(e) => {
+                      addFields[col.name].mode = 'value';
                       addFields[col.name].blob = null;
+                      addFields[col.name].text = (e.currentTarget as HTMLInputElement).value;
                     }}
-                    placeholder={col.dfltValue ? `Default: ${col.dfltValue}` : 'Enter value...'}
-                    class="flex-1 h-8 px-2.5 rounded border font-mono-code outline-none"
-                    style="background: var(--surface-2); border-color: var(--border); color: var(--text);"
+                    placeholder={field.mode === 'null'
+                      ? 'NULL'
+                      : field.mode === 'default'
+                        ? `AUTO (${col.dfltValue ?? 'ROWID'})`
+                        : col.dfltValue
+                          ? `Default: ${col.dfltValue}`
+                          : 'Enter value...'}
+                    class="st-input flex-1 font-mono-code {field.mode !== 'value' ? 'opacity-65 italic' : ''}"
                   />
                   {#if /blob/i.test(col.type)}
                     <label
-                      class="h-8 px-2.5 rounded border flex items-center gap-1 cursor-pointer"
+                      class="h-8 px-2.5 rounded-md border flex items-center gap-1 cursor-pointer shrink-0"
                       style="background: var(--surface-2); border-color: var(--border);"
+                      title="Upload file as BLOB"
                     >
                       <Icon name="upload" size={12} />
                       <span>File</span>
@@ -1249,16 +1287,19 @@
                     <button
                       type="button"
                       onclick={() => void loadFkSuggestions(col.name, addFields[col.name].text)}
-                      class="h-8 px-2.5 rounded border cursor-pointer"
+                      class="h-8 px-2.5 rounded-md border flex items-center gap-1 cursor-pointer shrink-0"
                       style="background: var(--surface-2); border-color: var(--border); color: var(--accent);"
+                      title="Browse referenced rows"
                     >
-                      Lookup
+                      <Icon name="link" size={12} />
+                      <span>FK</span>
                     </button>
                   {/if}
                 </div>
+
                 {#if fk && fkLookupTarget === col.name && fkOptions.length > 0}
                   <div
-                    class="max-h-32 overflow-auto rounded border text-xs"
+                    class="max-h-36 overflow-auto rounded-md border text-xs"
                     style="background: var(--surface-2); border-color: var(--border);"
                   >
                     {#each fkOptions as item, idx (idx)}
@@ -1270,7 +1311,7 @@
                           fkOptions = [];
                           fkLookupTarget = null;
                         }}
-                        class="w-full text-left px-2.5 py-1 border-b truncate hover:opacity-80 cursor-pointer"
+                        class="w-full text-left px-2.5 py-1.5 border-b truncate hover:opacity-80 cursor-pointer"
                         style="border-color: var(--border);"
                       >
                         {item.label}
@@ -1278,28 +1319,38 @@
                     {/each}
                   </div>
                 {/if}
-              {/if}
-            </div>
+              </div>
+            {/if}
+          {/each}
+
+          {#if addError}
+            <p class="text-xs font-medium" style="color: var(--danger);">{addError}</p>
           {/if}
-        {/each}
+        </div>
 
-        {#if addError}
-          <p class="text-xs" style="color: var(--danger);">{addError}</p>
-        {/if}
-
-        <div class="pt-2 flex justify-end gap-2 border-t" style="border-color: var(--border);">
+        <div class="st-modal-foot text-xs">
           <button
             type="button"
+            disabled={addSubmitting}
             onclick={() => (addModalOpen = false)}
-            class="h-8 px-3 rounded border cursor-pointer"
-            style="background: var(--surface-2); border-color: var(--border);"
+            class="h-8 px-3 rounded-md border cursor-pointer"
+            style="background: var(--surface); border-color: var(--border);"
           >
             Cancel
           </button>
           <button
+            type="button"
+            disabled={addSubmitting}
+            onclick={(e) => void submitAddRow(e, true)}
+            class="h-8 px-3 rounded-md border font-medium cursor-pointer disabled:opacity-50"
+            style="background: var(--surface); border-color: var(--border); color: var(--text);"
+          >
+            Insert &amp; Another
+          </button>
+          <button
             type="submit"
             disabled={addSubmitting}
-            class="h-8 px-3 rounded font-medium cursor-pointer disabled:opacity-50"
+            class="h-8 px-3.5 rounded-md font-semibold cursor-pointer disabled:opacity-50"
             style="background: var(--accent); color: var(--accent-fg);"
           >
             {addSubmitting ? 'Inserting...' : 'Insert Row'}

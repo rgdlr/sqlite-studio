@@ -23,6 +23,7 @@
     fkColumn: string;
     fkOnUpdate: string;
     fkOnDelete: string;
+    checkOpen?: boolean;
   }
 
   let nextUid = 2;
@@ -264,7 +265,13 @@
 />
 
 {#if studio.modal === 'create-table'}
-  <div class="st-backdrop">
+  <div
+    class="st-backdrop"
+    role="presentation"
+    onclick={(e) => {
+      if (e.target === e.currentTarget && !creatingTable) studio.modal = null;
+    }}
+  >
     <div class="st-modal max-w-4xl max-h-[90vh]">
       <div class="st-modal-head">
         <div class="flex items-center gap-2">
@@ -327,34 +334,41 @@
               </button>
             </div>
 
-            <div class="space-y-2">
+            <div class="rounded-lg border divide-y overflow-hidden" style="border-color: var(--border);">
+              <div
+                class="hidden sm:grid sm:grid-cols-12 gap-2 px-3 py-2 text-[10px] font-semibold uppercase tracking-wider"
+                style="background: var(--surface-2); color: var(--muted);"
+              >
+                <span class="col-span-3">Name</span>
+                <span class="col-span-2">Type</span>
+                <span class="col-span-3">Default</span>
+                <span class="col-span-3">Constraints</span>
+                <span class="col-span-1 text-right"></span>
+              </div>
               {#each cols as col, idx (col.uid)}
-                <div class="p-2.5 rounded-lg border space-y-2" style="background: var(--surface-2); border-color: var(--border);">
-                  <div class="grid grid-cols-12 gap-2 items-center">
+                <div class="p-2.5 sm:px-3 space-y-2">
+                  <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
                     <input
                       type="text"
                       bind:value={col.name}
                       required
                       placeholder="column_name"
-                      class="col-span-3 h-7 px-2 rounded border font-mono-code outline-none"
-                      style="background: var(--surface); border-color: var(--border); color: var(--text);"
+                      class="sm:col-span-3 st-input font-mono-code"
                     />
                     <input
                       type="text"
                       list="sqlite-col-types"
                       bind:value={col.type}
                       placeholder="TYPE"
-                      class="col-span-2 h-7 px-2 rounded border font-mono-code uppercase outline-none"
-                      style="background: var(--surface); border-color: var(--border); color: var(--text);"
+                      class="sm:col-span-2 st-input font-mono-code uppercase"
                     />
                     <input
                       type="text"
                       bind:value={col.dfltValue}
-                      placeholder="DEFAULT (e.g. 0, 'a')"
-                      class="col-span-3 h-7 px-2 rounded border font-mono-code outline-none"
-                      style="background: var(--surface); border-color: var(--border); color: var(--text);"
+                      placeholder="DEFAULT (0, 'a')"
+                      class="sm:col-span-3 st-input font-mono-code"
                     />
-                    <div class="col-span-3 flex flex-wrap items-center gap-2 text-[11px]">
+                    <div class="sm:col-span-3 flex flex-wrap items-center gap-2.5 text-[11px]">
                       <label class="flex items-center gap-1 cursor-pointer" title="Primary Key">
                         <input type="checkbox" bind:checked={col.pk} />
                         <span>PK</span>
@@ -378,17 +392,35 @@
                         <input type="checkbox" bind:checked={col.unique} />
                         <span>UQ</span>
                       </label>
-                      <label class="flex items-center gap-1 cursor-pointer" title="Foreign Key">
-                        <input type="checkbox" bind:checked={col.fkEnabled} />
-                        <span>FK</span>
-                      </label>
+                      <button
+                        type="button"
+                        onclick={() => (col.fkEnabled = !col.fkEnabled)}
+                        class="px-1.5 py-0.5 rounded border text-[10px] font-mono-code cursor-pointer"
+                        style={col.fkEnabled
+                          ? 'background: var(--accent-soft); border-color: var(--accent); color: var(--accent);'
+                          : 'background: var(--surface-2); border-color: var(--border); color: var(--muted);'}
+                        title="Foreign Key"
+                      >
+                        FK
+                      </button>
+                      <button
+                        type="button"
+                        onclick={() => (col.checkOpen = !col.checkOpen)}
+                        class="px-1.5 py-0.5 rounded border text-[10px] font-mono-code cursor-pointer"
+                        style={col.checkOpen || col.check.trim()
+                          ? 'background: var(--accent-soft); border-color: var(--accent); color: var(--accent);'
+                          : 'background: var(--surface-2); border-color: var(--border); color: var(--muted);'}
+                        title="CHECK constraint"
+                      >
+                        CHK
+                      </button>
                     </div>
-                    <div class="col-span-1 flex justify-end">
+                    <div class="sm:col-span-1 flex justify-end">
                       <button
                         type="button"
                         disabled={cols.length <= 1}
                         onclick={() => (cols = cols.filter((_, i) => i !== idx))}
-                        class="p-1 rounded opacity-70 hover:opacity-100 disabled:opacity-30 cursor-pointer"
+                        class="p-1.5 rounded opacity-70 hover:opacity-100 disabled:opacity-30 cursor-pointer"
                         style="color: var(--danger);"
                         aria-label="Remove column"
                       >
@@ -397,61 +429,64 @@
                     </div>
                   </div>
 
-                  <div class="flex flex-wrap items-center gap-2">
-                    <input
-                      type="text"
-                      bind:value={col.check}
-                      placeholder="Optional CHECK expression (e.g. price >= 0)"
-                      class="flex-1 min-w-44 h-7 px-2 rounded border font-mono-code outline-none text-[11px]"
-                      style="background: var(--surface); border-color: var(--border); color: var(--text);"
-                    />
-                    {#if col.fkEnabled}
-                      <select
-                        bind:value={col.fkTable}
-                        onchange={() => {
-                          const targetCols = fkTargetCols(col.fkTable);
-                          col.fkColumn = targetCols[0] ?? '';
-                        }}
-                        class="h-7 px-2 rounded border text-[11px] outline-none"
-                        style="background: var(--surface); border-color: var(--border); color: var(--text);"
-                      >
-                        <option value="">Target table...</option>
-                        {#each studio.schema?.tables ?? [] as t (t.name)}
-                          <option value={t.name}>{t.name}</option>
-                        {/each}
-                      </select>
-                      <select
-                        bind:value={col.fkColumn}
-                        class="h-7 px-2 rounded border text-[11px] outline-none"
-                        style="background: var(--surface); border-color: var(--border); color: var(--text);"
-                      >
-                        <option value="">Target col...</option>
-                        {#each fkTargetCols(col.fkTable) as tc (tc)}
-                          <option value={tc}>{tc}</option>
-                        {/each}
-                      </select>
-                      <select
-                        bind:value={col.fkOnDelete}
-                        title="ON DELETE"
-                        class="h-7 px-1.5 rounded border text-[11px] outline-none"
-                        style="background: var(--surface); border-color: var(--border); color: var(--text);"
-                      >
-                        {#each FK_ACTIONS as act (act)}
-                          <option value={act}>DEL: {act}</option>
-                        {/each}
-                      </select>
-                      <select
-                        bind:value={col.fkOnUpdate}
-                        title="ON UPDATE"
-                        class="h-7 px-1.5 rounded border text-[11px] outline-none"
-                        style="background: var(--surface); border-color: var(--border); color: var(--text);"
-                      >
-                        {#each FK_ACTIONS as act (act)}
-                          <option value={act}>UPD: {act}</option>
-                        {/each}
-                      </select>
-                    {/if}
-                  </div>
+                  {#if col.checkOpen || col.check.trim() || col.fkEnabled}
+                    <div class="flex flex-wrap items-center gap-2 pt-1">
+                      {#if col.checkOpen || col.check.trim()}
+                        <input
+                          type="text"
+                          bind:value={col.check}
+                          placeholder="CHECK expression (e.g. price >= 0)"
+                          class="flex-1 min-w-44 st-input font-mono-code text-[11px]"
+                        />
+                      {/if}
+                      {#if col.fkEnabled}
+                        <select
+                          bind:value={col.fkTable}
+                          onchange={() => {
+                            const targetCols = fkTargetCols(col.fkTable);
+                            col.fkColumn = targetCols[0] ?? '';
+                          }}
+                          class="h-8 px-2 rounded-md border text-[11px] outline-none"
+                          style="background: var(--surface-2); border-color: var(--border); color: var(--text);"
+                        >
+                          <option value="">Target table...</option>
+                          {#each studio.schema?.tables ?? [] as t (t.name)}
+                            <option value={t.name}>{t.name}</option>
+                          {/each}
+                        </select>
+                        <select
+                          bind:value={col.fkColumn}
+                          class="h-8 px-2 rounded-md border text-[11px] outline-none"
+                          style="background: var(--surface-2); border-color: var(--border); color: var(--text);"
+                        >
+                          <option value="">Target col...</option>
+                          {#each fkTargetCols(col.fkTable) as tc (tc)}
+                            <option value={tc}>{tc}</option>
+                          {/each}
+                        </select>
+                        <select
+                          bind:value={col.fkOnDelete}
+                          title="ON DELETE"
+                          class="h-8 px-2 rounded-md border text-[11px] outline-none"
+                          style="background: var(--surface-2); border-color: var(--border); color: var(--text);"
+                        >
+                          {#each FK_ACTIONS as act (act)}
+                            <option value={act}>DEL: {act}</option>
+                          {/each}
+                        </select>
+                        <select
+                          bind:value={col.fkOnUpdate}
+                          title="ON UPDATE"
+                          class="h-8 px-2 rounded-md border text-[11px] outline-none"
+                          style="background: var(--surface-2); border-color: var(--border); color: var(--text);"
+                        >
+                          {#each FK_ACTIONS as act (act)}
+                            <option value={act}>UPD: {act}</option>
+                          {/each}
+                        </select>
+                      {/if}
+                    </div>
+                  {/if}
                 </div>
               {/each}
             </div>
@@ -511,7 +546,13 @@
 {/if}
 
 {#if studio.modal === 'create-view'}
-  <div class="st-backdrop">
+  <div
+    class="st-backdrop"
+    role="presentation"
+    onclick={(e) => {
+      if (e.target === e.currentTarget && !creatingView) studio.modal = null;
+    }}
+  >
     <div class="st-modal max-w-2xl">
       <div class="st-modal-head">
         <div class="flex items-center gap-2">
@@ -523,54 +564,55 @@
         </button>
       </div>
 
-      <form onsubmit={handleCreateView} class="p-4 space-y-3 text-xs">
-        <div class="flex items-end gap-3">
-          <label class="flex-1 space-y-1">
-            <span class="font-medium" style="color: var(--muted);">View Name</span>
-            <input
-              type="text"
-              bind:value={viewName}
+      <form onsubmit={handleCreateView} class="flex flex-col text-xs">
+        <div class="p-4 space-y-3">
+          <div class="flex flex-wrap items-end gap-3">
+            <label class="flex-1 min-w-44 space-y-1">
+              <span class="font-medium" style="color: var(--muted);">View Name</span>
+              <input
+                type="text"
+                bind:value={viewName}
+                required
+                placeholder="e.g. active_users"
+                class="st-input font-mono-code"
+              />
+            </label>
+            <label class="flex items-center gap-1.5 pb-1.5 cursor-pointer">
+              <input type="checkbox" bind:checked={viewReplace} />
+              <span>Replace if exists</span>
+            </label>
+          </div>
+
+          <label class="block space-y-1">
+            <span class="font-medium" style="color: var(--muted);">SELECT Query</span>
+            <textarea
+              bind:value={viewSelectSql}
+              rows="6"
               required
-              placeholder="e.g. active_users"
-              class="w-full h-8 px-2.5 rounded border font-mono-code outline-none"
+              placeholder="SELECT id, name FROM users WHERE active = 1"
+              class="w-full p-2.5 rounded-md border font-mono-code outline-none"
               style="background: var(--surface-2); border-color: var(--border); color: var(--text);"
-            />
+            ></textarea>
           </label>
-          <label class="flex items-center gap-1.5 pb-1.5 cursor-pointer">
-            <input type="checkbox" bind:checked={viewReplace} />
-            <span>Replace if exists</span>
-          </label>
+
+          {#if viewErr}
+            <p style="color: var(--danger);">{viewErr}</p>
+          {/if}
         </div>
 
-        <label class="block space-y-1">
-          <span class="font-medium" style="color: var(--muted);">SELECT Query</span>
-          <textarea
-            bind:value={viewSelectSql}
-            rows="6"
-            required
-            placeholder="SELECT id, name FROM users WHERE active = 1"
-            class="w-full p-2.5 rounded border font-mono-code outline-none"
-            style="background: var(--surface-2); border-color: var(--border); color: var(--text);"
-          ></textarea>
-        </label>
-
-        {#if viewErr}
-          <p style="color: var(--danger);">{viewErr}</p>
-        {/if}
-
-        <div class="flex justify-end gap-2 pt-1">
+        <div class="st-modal-foot">
           <button
             type="button"
             onclick={() => (studio.modal = null)}
-            class="h-8 px-3 rounded border cursor-pointer"
-            style="background: var(--surface-2); border-color: var(--border);"
+            class="h-8 px-3 rounded-md border cursor-pointer"
+            style="background: var(--surface); border-color: var(--border);"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={creatingView || !viewName.trim() || !viewSelectSql.trim()}
-            class="h-8 px-4 rounded font-semibold cursor-pointer disabled:opacity-50"
+            class="h-8 px-4 rounded-md font-semibold cursor-pointer disabled:opacity-50"
             style="background: var(--accent); color: var(--accent-fg);"
           >
             {creatingView ? 'Creating...' : 'Create View'}
@@ -582,7 +624,13 @@
 {/if}
 
 {#if studio.modal === 'db'}
-  <div class="st-backdrop">
+  <div
+    class="st-backdrop"
+    role="presentation"
+    onclick={(e) => {
+      if (e.target === e.currentTarget && !dbSubmitting) studio.modal = null;
+    }}
+  >
     <div class="st-modal max-w-md">
       <div class="st-modal-head">
         <div class="flex items-center gap-2">
@@ -681,7 +729,13 @@
 {/if}
 
 {#if studio.confirm}
-  <div class="st-backdrop">
+  <div
+    class="st-backdrop"
+    role="presentation"
+    onclick={(e) => {
+      if (e.target === e.currentTarget && !confirmBusy) studio.closeConfirm();
+    }}
+  >
     <div class="st-modal max-w-xl">
       <div class="st-modal-head">
         <div class="flex items-center gap-2">
