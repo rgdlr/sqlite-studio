@@ -333,33 +333,33 @@
               </button>
             </div>
 
-            <div class="space-y-2">
+            <div class="space-y-2.5">
               <div
-                class="hidden sm:grid sm:grid-cols-12 gap-2 px-1 text-[11px] font-medium"
+                class="hidden sm:grid sm:grid-cols-12 gap-2.5 px-3 text-[11px] font-medium"
                 style="color: var(--muted);"
               >
-                <span class="col-span-3">Name</span>
-                <span class="col-span-2">Type</span>
+                <span class="col-span-5">Name</span>
+                <span class="col-span-3">Type</span>
                 <span class="col-span-3">Default</span>
-                <span class="col-span-3">Constraints</span>
-                <span class="col-span-1 text-right"></span>
+                <span class="col-span-1"></span>
               </div>
               {#each cols as col, idx (col.uid)}
-                <div class="p-2.5 rounded-lg border space-y-2" style="background: var(--surface-2); border-color: var(--border);">
-                  <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                {@const aiDisabled = !col.pk || withoutRowid || col.type.trim().toUpperCase() !== 'INTEGER'}
+                <div class="p-3 rounded-lg border space-y-2.5" style="background: var(--surface-2); border-color: var(--border);">
+                  <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center">
                     <input
                       type="text"
                       bind:value={col.name}
                       required
                       placeholder="column_name"
-                      class="sm:col-span-3 st-input font-mono-code"
+                      class="sm:col-span-5 st-input font-mono-code"
                     />
                     <input
                       type="text"
                       list="sqlite-col-types"
                       bind:value={col.type}
                       placeholder="TYPE"
-                      class="sm:col-span-2 st-input font-mono-code uppercase"
+                      class="sm:col-span-3 st-input font-mono-code uppercase"
                     />
                     <input
                       type="text"
@@ -367,53 +367,6 @@
                       placeholder="DEFAULT (0, 'a')"
                       class="sm:col-span-3 st-input font-mono-code"
                     />
-                    <div class="sm:col-span-3 flex flex-wrap items-center gap-2.5 text-[11px]">
-                      <label class="flex items-center gap-1.5 cursor-pointer" title="Primary Key">
-                        <input type="checkbox" bind:checked={col.pk} />
-                        <span>PK</span>
-                      </label>
-                      <label
-                        class="flex items-center gap-1.5 cursor-pointer"
-                        title="AUTOINCREMENT (requires single INTEGER PK)"
-                      >
-                        <input
-                          type="checkbox"
-                          bind:checked={col.autoincrement}
-                          disabled={!col.pk || withoutRowid || col.type.trim().toUpperCase() !== 'INTEGER'}
-                        />
-                        <span>AI</span>
-                      </label>
-                      <label class="flex items-center gap-1.5 cursor-pointer" title="NOT NULL">
-                        <input type="checkbox" bind:checked={col.notnull} />
-                        <span>NN</span>
-                      </label>
-                      <label class="flex items-center gap-1.5 cursor-pointer" title="UNIQUE">
-                        <input type="checkbox" bind:checked={col.unique} />
-                        <span>UQ</span>
-                      </label>
-                      <button
-                        type="button"
-                        onclick={() => (col.fkEnabled = !col.fkEnabled)}
-                        class="px-1.5 py-0.5 rounded border text-[10px] font-mono-code cursor-pointer"
-                        style={col.fkEnabled
-                          ? 'background: var(--accent-soft); border-color: var(--accent); color: var(--accent);'
-                          : 'background: var(--surface-2); border-color: var(--border); color: var(--muted);'}
-                        title="Foreign Key"
-                      >
-                        FK
-                      </button>
-                      <button
-                        type="button"
-                        onclick={() => (col.checkOpen = !col.checkOpen)}
-                        class="px-1.5 py-0.5 rounded border text-[10px] font-mono-code cursor-pointer"
-                        style={col.checkOpen || col.check.trim()
-                          ? 'background: var(--accent-soft); border-color: var(--accent); color: var(--accent);'
-                          : 'background: var(--surface-2); border-color: var(--border); color: var(--muted);'}
-                        title="CHECK constraint"
-                      >
-                        CHK
-                      </button>
-                    </div>
                     <div class="sm:col-span-1 flex justify-end">
                       <button
                         type="button"
@@ -428,62 +381,128 @@
                     </div>
                   </div>
 
-                  {#if col.checkOpen || col.check.trim() || col.fkEnabled}
-                    <div class="flex flex-wrap items-center gap-2 pt-1">
-                      {#if col.checkOpen || col.check.trim()}
+                  <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                    <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px]">
+                      <label class="flex items-center gap-1.5 cursor-pointer" title="Primary Key">
+                        <input type="checkbox" bind:checked={col.pk} />
+                        <span>Primary Key</span>
+                      </label>
+                      <label
+                        class="flex items-center gap-1.5 cursor-pointer"
+                        class:opacity-45={aiDisabled}
+                        title="AUTOINCREMENT (requires single INTEGER PK)"
+                      >
                         <input
-                          type="text"
-                          bind:value={col.check}
-                          placeholder="CHECK expression (e.g. price >= 0)"
-                          class="flex-1 min-w-44 st-input font-mono-code text-[11px]"
+                          type="checkbox"
+                          bind:checked={col.autoincrement}
+                          disabled={aiDisabled}
                         />
-                      {/if}
-                      {#if col.fkEnabled}
+                        <span>Autoinc</span>
+                      </label>
+                      <label class="flex items-center gap-1.5 cursor-pointer" title="NOT NULL">
+                        <input type="checkbox" bind:checked={col.notnull} />
+                        <span>Not Null</span>
+                      </label>
+                      <label class="flex items-center gap-1.5 cursor-pointer" title="UNIQUE">
+                        <input type="checkbox" bind:checked={col.unique} />
+                        <span>Unique</span>
+                      </label>
+                    </div>
+
+                    <div class="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onclick={() => (col.fkEnabled = !col.fkEnabled)}
+                        class="h-6 px-2 rounded-md border text-[11px] font-medium cursor-pointer"
+                        style={col.fkEnabled
+                          ? 'background: var(--accent-soft); border-color: var(--accent); color: var(--accent);'
+                          : 'background: var(--surface); border-color: var(--border); color: var(--muted);'}
+                        title="Foreign Key"
+                      >
+                        Foreign Key
+                      </button>
+                      <button
+                        type="button"
+                        onclick={() => (col.checkOpen = !col.checkOpen)}
+                        class="h-6 px-2 rounded-md border text-[11px] font-medium cursor-pointer"
+                        style={col.checkOpen || col.check.trim()
+                          ? 'background: var(--accent-soft); border-color: var(--accent); color: var(--accent);'
+                          : 'background: var(--surface); border-color: var(--border); color: var(--muted);'}
+                        title="CHECK constraint"
+                      >
+                        Check
+                      </button>
+                    </div>
+                  </div>
+
+                  {#if col.checkOpen || col.check.trim()}
+                    <div class="flex items-center gap-2 pt-0.5">
+                      <span class="text-[11px] font-mono-code font-medium shrink-0" style="color: var(--muted);">
+                        CHECK
+                      </span>
+                      <input
+                        type="text"
+                        bind:value={col.check}
+                        placeholder="e.g. price >= 0"
+                        class="flex-1 st-input font-mono-code text-[11px]"
+                      />
+                    </div>
+                  {/if}
+
+                  {#if col.fkEnabled}
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-0.5">
+                      <label class="flex flex-col gap-1">
+                        <span class="text-[10px] font-medium" style="color: var(--muted);">References table</span>
                         <select
                           bind:value={col.fkTable}
                           onchange={() => {
                             const targetCols = fkTargetCols(col.fkTable);
                             col.fkColumn = targetCols[0] ?? '';
                           }}
-                          class="h-8 px-2 rounded-md border text-[11px] outline-none"
-                          style="background: var(--surface-2); border-color: var(--border); color: var(--text);"
+                          class="st-input text-[11px]"
                         >
-                          <option value="">Target table...</option>
+                          <option value="">Select table...</option>
                           {#each studio.schema?.tables ?? [] as t (t.name)}
                             <option value={t.name}>{t.name}</option>
                           {/each}
                         </select>
+                      </label>
+                      <label class="flex flex-col gap-1">
+                        <span class="text-[10px] font-medium" style="color: var(--muted);">Column</span>
                         <select
                           bind:value={col.fkColumn}
-                          class="h-8 px-2 rounded-md border text-[11px] outline-none"
-                          style="background: var(--surface-2); border-color: var(--border); color: var(--text);"
+                          class="st-input text-[11px]"
                         >
-                          <option value="">Target col...</option>
+                          <option value="">Select column...</option>
                           {#each fkTargetCols(col.fkTable) as tc (tc)}
                             <option value={tc}>{tc}</option>
                           {/each}
                         </select>
+                      </label>
+                      <label class="flex flex-col gap-1">
+                        <span class="text-[10px] font-medium" style="color: var(--muted);">On delete</span>
                         <select
                           bind:value={col.fkOnDelete}
                           title="ON DELETE"
-                          class="h-8 px-2 rounded-md border text-[11px] outline-none"
-                          style="background: var(--surface-2); border-color: var(--border); color: var(--text);"
+                          class="st-input text-[11px]"
                         >
                           {#each FK_ACTIONS as act (act)}
-                            <option value={act}>DEL: {act}</option>
+                            <option value={act}>{act}</option>
                           {/each}
                         </select>
+                      </label>
+                      <label class="flex flex-col gap-1">
+                        <span class="text-[10px] font-medium" style="color: var(--muted);">On update</span>
                         <select
                           bind:value={col.fkOnUpdate}
                           title="ON UPDATE"
-                          class="h-8 px-2 rounded-md border text-[11px] outline-none"
-                          style="background: var(--surface-2); border-color: var(--border); color: var(--text);"
+                          class="st-input text-[11px]"
                         >
                           {#each FK_ACTIONS as act (act)}
-                            <option value={act}>UPD: {act}</option>
+                            <option value={act}>{act}</option>
                           {/each}
                         </select>
-                      {/if}
+                      </label>
                     </div>
                   {/if}
                 </div>
