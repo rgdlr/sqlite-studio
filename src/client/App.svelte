@@ -19,7 +19,6 @@
     { id: 'data', label: 'Data' },
     { id: 'structure', label: 'Structure' },
     { id: 'import', label: 'Import / Export' },
-    { id: 'info', label: 'Info' },
   ];
 
   onMount(() => {
@@ -167,10 +166,12 @@
             >
               <Icon name="menu" size={14} />
             </button>
-            {#if studio.activeTab === 'sql'}
+            {#if studio.activeTab === 'sql' || studio.activeTab === 'info'}
               <div class="flex items-center gap-2 px-1 text-xs font-semibold" style="color: var(--text);">
-                <span style="color: var(--accent);"><Icon name="sql" size={14} /></span>
-                <span>SQL Console</span>
+                <span style="color: var(--accent);">
+                  <Icon name={studio.activeTab === 'sql' ? 'sql' : 'info'} size={14} />
+                </span>
+                <span>{studio.activeTab === 'sql' ? 'SQL Console' : 'Database Info'}</span>
               </div>
             {:else}
               {#each TABS as tab (tab.id)}
@@ -188,7 +189,7 @@
             {/if}
           </div>
 
-          {#if studio.activeTable && studio.activeTab !== 'sql'}
+          {#if studio.activeTable && studio.activeTab !== 'sql' && studio.activeTab !== 'info'}
             <div class="hidden sm:flex items-center gap-2 text-xs truncate shrink-0" style="color: var(--muted);">
               <Icon name={studio.activeObjectKind === 'view' ? 'view' : 'table'} size={13} />
               <span class="font-semibold truncate" style="color: var(--text);">
