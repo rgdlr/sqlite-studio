@@ -117,15 +117,6 @@
       <div
         class="st-menu absolute left-3 right-3 top-14 z-50 p-2.5 space-y-3 text-xs"
       >
-        <div class="px-2 flex items-center justify-between">
-          <span class="font-semibold tracking-tight">SQLite Studio</span>
-          {#if studio.meta?.sqliteVersion}
-            <span class="text-[11px] font-mono-code tabular-nums" style="color: var(--muted);">
-              v{studio.meta.sqliteVersion}
-            </span>
-          {/if}
-        </div>
-
         {#if studio.meta?.databases.length}
           <div class="space-y-1 max-h-44 overflow-y-auto">
             <div class="px-2 text-[11px] font-medium" style="color: var(--muted);">
@@ -418,5 +409,12 @@
         </ul>
       {/if}
     </section>
+  </div>
+
+  <div class="px-4 py-2.5 flex items-center justify-between text-[11px] shrink-0" style="color: var(--muted);">
+    <span class="font-medium tracking-tight">SQLite Studio</span>
+    {#if studio.meta?.sqliteVersion}
+      <span class="font-mono-code tabular-nums">v{studio.meta.sqliteVersion}</span>
+    {/if}
   </div>
 </aside>
