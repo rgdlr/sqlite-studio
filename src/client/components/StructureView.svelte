@@ -75,7 +75,12 @@
   function isColUnique(t: TableSchema, colName: string): boolean {
     const lower = colName.toLowerCase();
     return t.indexes.some(
-      (idx) => idx.unique && idx.columns.length === 1 && idx.columns[0].toLowerCase() === lower,
+      (idx) =>
+        idx.origin === 'u' &&
+        idx.sql === null &&
+        idx.unique &&
+        idx.columns.length === 1 &&
+        idx.columns[0].toLowerCase() === lower,
     );
   }
 
@@ -92,6 +97,17 @@
   function colFk(t: TableSchema, colName: string) {
     const lower = colName.toLowerCase();
     return t.foreignKeys.find((fk) => fk.from.toLowerCase() === lower) ?? null;
+  }
+
+  function singleColFk(t: TableSchema, colName: string) {
+    const lower = colName.toLowerCase();
+    return (
+      t.foreignKeys.find(
+        (fk) =>
+          fk.from.toLowerCase() === lower &&
+          t.foreignKeys.filter((other) => other.id === fk.id).length === 1,
+      ) ?? null
+    );
   }
 
   async function previewAndConfirmAlter(
@@ -197,7 +213,7 @@
 
   function openEditColumn(col: ColumnInfo) {
     if (!table) return;
-    const fk = colFk(table, col.name);
+    const fk = singleColFk(table, col.name);
     editColTarget = col.name;
     editCol = {
       name: col.name,
@@ -225,7 +241,7 @@
     const newName = editCol.name.trim();
     if (!newName) return;
 
-    const origFk = colFk(table, orig.name);
+    const origFk = singleColFk(table, orig.name);
     const sameAttrs =
       editCol.type.trim() === orig.type &&
       editCol.notnull === orig.notnull &&
@@ -251,57 +267,37 @@
       return;
     }
 
-    const normalCols = table.columns.filter((c) => c.hidden === 0);
-    const columns: ColumnDraft[] = normalCols.map((c) => {
-      if (c.name === orig.name) {
-        return {
-          name: newName,
-          originalName: orig.name,
-          type: editCol.type.trim(),
-          notnull: editCol.notnull,
-          unique: editCol.unique,
-          pk: editCol.pk,
-          autoincrement:
-            editCol.pk && !table.withoutRowid && editCol.type.trim().toUpperCase() === 'INTEGER'
-              ? editCol.autoincrement
-              : false,
-          dfltValue: editCol.dfltValue.trim() ? editCol.dfltValue : null,
-          references:
-            editCol.fkEnabled && editCol.fkTable
-              ? {
-                  table: editCol.fkTable,
-                  column: editCol.fkColumn,
-                  onUpdate: editCol.fkOnUpdate,
-                  onDelete: editCol.fkOnDelete,
-                }
-              : null,
-        };
-      }
-      const fk = colFk(table, c.name);
-      return {
-        name: c.name,
-        originalName: c.name,
-        type: c.type,
-        notnull: c.notnull,
-        unique: isColUnique(table, c.name),
-        pk: c.pk > 0,
-        autoincrement: isColAutoinc(table, c),
-        dfltValue: c.dfltValue,
-        references: fk
-          ? { table: fk.table, column: fk.to, onUpdate: fk.onUpdate, onDelete: fk.onDelete }
+    const column: ColumnDraft = {
+      name: newName,
+      originalName: orig.name,
+      type: editCol.type.trim(),
+      notnull: editCol.notnull,
+      unique: editCol.unique,
+      pk: editCol.pk,
+      autoincrement:
+        editCol.pk && !table.withoutRowid && editCol.type.trim().toUpperCase() === 'INTEGER'
+          ? editCol.autoincrement
+          : false,
+      dfltValue: editCol.dfltValue.trim() ? editCol.dfltValue : null,
+      references:
+        editCol.fkEnabled && editCol.fkTable
+          ? {
+              table: editCol.fkTable,
+              column: editCol.fkColumn,
+              onUpdate: editCol.fkOnUpdate,
+              onDelete: editCol.fkOnDelete,
+            }
           : null,
-      };
-    });
+    };
 
     await previewAndConfirmAlter(
       table.name,
       `Modify Column "${orig.name}"`,
       `Apply schema changes to column "${orig.name}" in "${table.name}"?`,
       {
-        action: 'rebuild',
-        columns,
-        withoutRowid: table.withoutRowid,
-        strict: table.strict,
+        action: 'alterColumn',
+        originalName: orig.name,
+        column,
       },
       { confirmLabel: 'Apply Changes' },
     );

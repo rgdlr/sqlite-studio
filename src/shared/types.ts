@@ -159,6 +159,7 @@ export type TableAlterInput =
   | { action: 'addColumn'; column: ColumnDraft }
   | { action: 'renameColumn'; oldName: string; newName: string }
   | { action: 'dropColumn'; columnName: string }
+  | { action: 'alterColumn'; originalName: string; column: ColumnDraft }
   | {
       action: 'rebuild';
       newName?: string;

@@ -710,9 +710,41 @@ function parseCreateTableClauses(sql: string | null): ParsedCreateTableClauses {
   return { rawColumnDefs, columnChecks, tableChecks };
 }
 
+function rewriteSqlIdentifiers(sql: string, colRenames: Map<string, string>): string {
+  if (colRenames.size === 0) {
+    return sql;
+  }
+  const tokens = tokenizeSql(sql);
+  const nextNonTrivia: Array<SqlToken | null> = new Array(tokens.length).fill(null);
+  let nextSig: SqlToken | null = null;
+  for (let i = tokens.length - 1; i >= 0; i--) {
+    nextNonTrivia[i] = nextSig;
+    if (tokens[i].kind !== 'trivia') {
+      nextSig = tokens[i];
+    }
+  }
+
+  return tokens
+    .map((tok, i) => {
+      if ((tok.kind === 'word' || tok.kind === 'ident') && tok.identValue) {
+        const mapped = colRenames.get(tok.identValue.toLowerCase());
+        const nextTok = nextNonTrivia[i];
+        if (mapped && !(nextTok?.kind === 'punct' && nextTok.raw === '(')) {
+          return quoteIdent(mapped);
+        }
+      }
+      return tok.raw;
+    })
+    .join('');
+}
+
 function buildDraftFromSchema(
   schema: TableSchema,
-  options: { dropColumn?: string; appendColumn?: ColumnDraft },
+  options: {
+    dropColumn?: string;
+    appendColumn?: ColumnDraft;
+    replaceColumn?: { originalName: string; column: ColumnDraft };
+  },
 ): {
   columns: ColumnDraft[];
   extraConstraints: string[];
@@ -720,6 +752,17 @@ function buildDraftFromSchema(
   rawColumnDefs: Map<string, string>;
 } {
   const dropLower = options.dropColumn?.toLowerCase() ?? null;
+  const replaceLower = options.replaceColumn?.originalName.toLowerCase() ?? null;
+  const colRenames = new Map<string, string>();
+  if (options.replaceColumn) {
+    const origName = options.replaceColumn.originalName;
+    const newName = options.replaceColumn.column.name.trim();
+    if (origName !== newName) {
+      colRenames.set(origName.toLowerCase(), newName);
+    }
+  }
+  const mapColName = (name: string): string => colRenames.get(name.toLowerCase()) ?? name;
+
   const remainingCols = schema.columns.filter(
     (c) => (c.hidden === 0 || c.hidden === 2 || c.hidden === 3) && c.name.toLowerCase() !== dropLower,
   );
@@ -750,9 +793,10 @@ function buildDraftFromSchema(
     if (group.length === 1) {
       singleFkByCol.set(group[0].from.toLowerCase(), group[0]);
     } else {
-      const fromList = group.map((g) => quoteIdent(g.from)).join(', ');
+      const fromList = group.map((g) => quoteIdent(mapColName(g.from))).join(', ');
+      const isSelfRef = group[0].table.toLowerCase() === schema.name.toLowerCase();
       const toList = group.every((g) => g.to.length > 0)
-        ? `(${group.map((g) => quoteIdent(g.to)).join(', ')})`
+        ? `(${group.map((g) => quoteIdent(isSelfRef ? mapColName(g.to) : g.to)).join(', ')})`
         : '';
       let fkSql = `FOREIGN KEY (${fromList}) REFERENCES ${quoteIdent(group[0].table)}${toList}`;
       if (group[0].onUpdate && group[0].onUpdate !== 'NO ACTION') {
@@ -772,15 +816,75 @@ function buildDraftFromSchema(
     if (idx.columns.length === 1) {
       singleUniqueCols.add(idx.columns[0].toLowerCase());
     } else if (idx.columns.length > 1) {
-      extraConstraints.push(`UNIQUE (${idx.columns.map(quoteIdent).join(', ')})`);
+      extraConstraints.push(
+        `UNIQUE (${idx.columns.map((c) => quoteIdent(mapColName(c))).join(', ')})`,
+      );
     }
   }
 
-  const pkCols = remainingCols.filter((c) => c.pk > 0);
+  const resultingPkCount =
+    remainingCols.reduce((count, col) => {
+      const colLower = col.name.toLowerCase();
+      if (colLower === replaceLower && options.replaceColumn) {
+        return count + (options.replaceColumn.column.pk ? 1 : 0);
+      }
+      return count + (col.pk > 0 ? 1 : 0);
+    }, 0) + (options.appendColumn?.pk ? 1 : 0);
   const hasAutoincInSql = /\bAUTOINCREMENT\b/i.test(schema.sql ?? '');
 
   const columns: ColumnDraft[] = remainingCols.map((col) => {
     const colLower = col.name.toLowerCase();
+
+    if (colLower === replaceLower && options.replaceColumn) {
+      const rep = options.replaceColumn.column;
+      const repName = assertNonEmptyString(rep.name, 'Column name');
+      const repLower = repName.toLowerCase();
+      if (col.pk > 0 && rep.pk) {
+        pkOrder.set(repLower, col.pk);
+      }
+
+      const fk = singleFkByCol.get(colLower);
+      const colChecks = parsedClauses.columnChecks.get(colLower) ?? [];
+
+      let resolvedCheck: string | null;
+      if (rep.check !== undefined) {
+        resolvedCheck = rep.check;
+      } else {
+        resolvedCheck = colChecks[0] ? rewriteSqlIdentifiers(colChecks[0], colRenames) : null;
+        for (let i = 1; i < colChecks.length; i++) {
+          extraConstraints.push(
+            formatCheckClause(rewriteSqlIdentifiers(colChecks[i], colRenames)),
+          );
+        }
+      }
+
+      const isSelfRefFk = fk && fk.table.toLowerCase() === schema.name.toLowerCase();
+      const resolvedReferences =
+        rep.references !== undefined
+          ? rep.references
+          : fk
+            ? {
+                table: fk.table,
+                column: isSelfRefFk ? mapColName(fk.to) : fk.to,
+                onUpdate: fk.onUpdate,
+                onDelete: fk.onDelete,
+              }
+            : null;
+
+      return {
+        name: repName,
+        originalName: col.name,
+        type: typeof rep.type === 'string' ? rep.type.trim() : '',
+        notnull: Boolean(rep.notnull),
+        dfltValue: rep.dfltValue ?? null,
+        pk: Boolean(rep.pk),
+        autoincrement: Boolean(rep.autoincrement),
+        unique: Boolean(rep.unique),
+        check: resolvedCheck,
+        references: resolvedReferences,
+      };
+    }
+
     if (col.pk > 0) {
       pkOrder.set(colLower, col.pk);
     }
@@ -788,7 +892,7 @@ function buildDraftFromSchema(
     if (col.hidden === 2 || col.hidden === 3) {
       const rawGenDef = parsedClauses.rawColumnDefs.get(colLower);
       if (rawGenDef) {
-        rawColumnDefs.set(colLower, rawGenDef);
+        rawColumnDefs.set(colLower, rewriteSqlIdentifiers(rawGenDef, colRenames));
       }
       return {
         name: col.name,
@@ -801,14 +905,16 @@ function buildDraftFromSchema(
     const fk = singleFkByCol.get(colLower);
     const isSingleIntPk =
       col.pk > 0 &&
-      pkCols.length === 1 &&
+      resultingPkCount === 1 &&
       col.type.trim().toUpperCase() === 'INTEGER' &&
       hasAutoincInSql;
 
     const colChecks = parsedClauses.columnChecks.get(colLower) ?? [];
     for (let i = 1; i < colChecks.length; i++) {
-      extraConstraints.push(formatCheckClause(colChecks[i]));
+      extraConstraints.push(formatCheckClause(rewriteSqlIdentifiers(colChecks[i], colRenames)));
     }
+
+    const isSelfRefFk = fk && fk.table.toLowerCase() === schema.name.toLowerCase();
 
     return {
       name: col.name,
@@ -818,11 +924,11 @@ function buildDraftFromSchema(
       pk: col.pk > 0,
       autoincrement: isSingleIntPk,
       unique: singleUniqueCols.has(colLower),
-      check: colChecks[0] ?? null,
+      check: colChecks[0] ? rewriteSqlIdentifiers(colChecks[0], colRenames) : null,
       references: fk
         ? {
             table: fk.table,
-            column: fk.to,
+            column: isSelfRefFk ? mapColName(fk.to) : fk.to,
             onUpdate: fk.onUpdate,
             onDelete: fk.onDelete,
           }
@@ -834,7 +940,7 @@ function buildDraftFromSchema(
     if (options.dropColumn && sqlMentionsIdentifier(tblCheck, options.dropColumn)) {
       continue;
     }
-    extraConstraints.push(tblCheck);
+    extraConstraints.push(rewriteSqlIdentifiers(tblCheck, colRenames));
   }
 
   if (options.appendColumn) {
@@ -1161,6 +1267,48 @@ export function alterTable(
       }
 
       const draft = buildDraftFromSchema(schema, { dropColumn: columnName });
+      return executeSafeRebuild(
+        db,
+        schema,
+        {
+          columns: draft.columns,
+          extraConstraints: draft.extraConstraints,
+          pkOrder: draft.pkOrder,
+          rawColumnDefs: draft.rawColumnDefs,
+        },
+        preview,
+      );
+    }
+
+    case 'alterColumn': {
+      const originalName = assertNonEmptyString(input.originalName, 'Original column name');
+      if (!input.column || typeof input.column !== 'object') {
+        throw new HttpError(400, 'INVALID_DDL', 'Column definition is required');
+      }
+      const newName = assertNonEmptyString(input.column.name, 'Column name');
+      const origCol = schema.columns.find(
+        (c) => c.name.toLowerCase() === originalName.toLowerCase(),
+      );
+      if (!origCol) {
+        throw new HttpError(404, 'COLUMN_NOT_FOUND', `Column not found: ${originalName}`);
+      }
+      if (
+        origCol.name.toLowerCase() !== newName.toLowerCase() &&
+        schema.columns.some((c) => c.name.toLowerCase() === newName.toLowerCase())
+      ) {
+        throw new HttpError(409, 'COLUMN_EXISTS', `Column already exists: ${newName}`);
+      }
+      if (origCol.hidden !== 0) {
+        throw new HttpError(
+          400,
+          'INVALID_DDL',
+          `Cannot alter generated or hidden column: ${origCol.name}`,
+        );
+      }
+
+      const draft = buildDraftFromSchema(schema, {
+        replaceColumn: { originalName: origCol.name, column: input.column },
+      });
       return executeSafeRebuild(
         db,
         schema,

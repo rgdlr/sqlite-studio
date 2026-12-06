@@ -547,6 +547,199 @@ describe('ddl engine', () => {
       assert.match(schema.sql ?? '', /PRIMARY KEY \("b", "a"\)/);
     });
 
+    it('alterColumn preserves generated columns, CHECK constraints, multi-column UNIQUE, composite FKs, and composite PK order', () => {
+      db.exec(`
+        CREATE TABLE parents (
+          org_id INTEGER NOT NULL,
+          dept_id INTEGER NOT NULL,
+          title TEXT NOT NULL,
+          PRIMARY KEY (org_id, dept_id)
+        );
+        INSERT INTO parents (org_id, dept_id, title) VALUES (1, 10, 'Eng'), (1, 20, 'Design');
+
+        CREATE TABLE assignments (
+          tenant_id INTEGER NOT NULL,
+          dept_id INTEGER NOT NULL,
+          emp_code TEXT NOT NULL,
+          price REAL NOT NULL CHECK (price >= 0),
+          qty INTEGER NOT NULL CHECK (qty > 0),
+          total REAL GENERATED ALWAYS AS (price * qty) VIRTUAL,
+          notes TEXT,
+          UNIQUE (tenant_id, emp_code),
+          CONSTRAINT chk_total_cap CHECK (price * qty <= 5000),
+          FOREIGN KEY (tenant_id, dept_id) REFERENCES parents(org_id, dept_id) ON DELETE CASCADE,
+          PRIMARY KEY (emp_code, tenant_id)
+        );
+        INSERT INTO assignments (tenant_id, dept_id, emp_code, price, qty, notes)
+        VALUES (1, 10, 'E1', 25, 2, 'initial');
+      `);
+
+      // Alter `price` (which has its own column CHECK and is referenced by generated column + table CHECK)
+      // while renaming it and changing type/default, omitting check & references so existing column CHECK is preserved
+      const previewRes = alterTable(
+        db,
+        'assignments',
+        {
+          action: 'alterColumn',
+          originalName: 'price',
+          column: {
+            name: 'unit_price',
+            type: 'NUMERIC',
+            notnull: true,
+            dfltValue: '1',
+          },
+        },
+        true,
+      );
+      assert.equal(previewRes.executed, false);
+      assert.equal(previewRes.rebuilt, true);
+
+      const res = alterTable(db, 'assignments', {
+        action: 'alterColumn',
+        originalName: 'price',
+        column: {
+          name: 'unit_price',
+          type: 'NUMERIC',
+          notnull: true,
+          dfltValue: '1',
+        },
+      });
+      assert.equal(res.executed, true);
+      assert.equal(res.rebuilt, true);
+
+      // Also alter one of the composite PK + composite FK + multi-column UNIQUE columns (`tenant_id`)
+      const res2 = alterTable(db, 'assignments', {
+        action: 'alterColumn',
+        originalName: 'tenant_id',
+        column: {
+          name: 'org_ref',
+          type: 'INTEGER',
+          notnull: true,
+          pk: true,
+          references: null,
+        },
+      });
+      assert.equal(res2.executed, true);
+      assert.equal(res2.rebuilt, true);
+
+      const schema = getTableSchema(db, 'assignments');
+      assert.equal(schema.rowCount, 1);
+
+      // Generated column `total` preserved and recomputed
+      const totalCol = schema.columns.find((c) => c.name === 'total');
+      assert.ok(totalCol && totalCol.hidden === 2);
+      const row = db
+        .prepare('SELECT org_ref, emp_code, unit_price, qty, total, notes FROM assignments')
+        .get() as {
+        org_ref: number;
+        emp_code: string;
+        unit_price: number;
+        qty: number;
+        total: number;
+        notes: string;
+      };
+      assert.deepEqual(
+        { ...row },
+        { org_ref: 1, emp_code: 'E1', unit_price: 25, qty: 2, total: 50, notes: 'initial' },
+      );
+
+      // Composite PK order (emp_code, org_ref) preserved
+      const pkOrdered = schema.columns
+        .filter((c) => c.pk > 0)
+        .sort((a, b) => a.pk - b.pk)
+        .map((c) => c.name);
+      assert.deepEqual(pkOrdered, ['emp_code', 'org_ref']);
+      assert.match(schema.sql ?? '', /PRIMARY KEY \("emp_code", "org_ref"\)/);
+
+      // Multi-column UNIQUE (org_ref, emp_code) preserved
+      assert.ok(
+        schema.indexes.some(
+          (idx) =>
+            idx.origin === 'u' &&
+            idx.unique &&
+            idx.columns.length === 2 &&
+            idx.columns[0] === 'org_ref' &&
+            idx.columns[1] === 'emp_code',
+        ),
+      );
+      assert.throws(() =>
+        db.exec(
+          `INSERT INTO assignments (org_ref, dept_id, emp_code, unit_price, qty) VALUES (1, 20, 'E1', 5, 1)`,
+        ),
+      );
+
+      // Composite FK (org_ref, dept_id) -> parents(org_id, dept_id) ON DELETE CASCADE preserved
+      const fks = [...schema.foreignKeys].sort((a, b) => a.seq - b.seq);
+      assert.equal(fks.length, 2);
+      assert.equal(fks[0].id, fks[1].id);
+      assert.deepEqual(
+        fks.map((f) => [f.from, f.table, f.to, f.onDelete]),
+        [
+          ['org_ref', 'parents', 'org_id', 'CASCADE'],
+          ['dept_id', 'parents', 'dept_id', 'CASCADE'],
+        ],
+      );
+      assert.throws(() =>
+        db.exec(
+          `INSERT INTO assignments (org_ref, dept_id, emp_code, unit_price, qty) VALUES (1, 999, 'E2', 5, 1)`,
+        ),
+      );
+
+      // Column-level and table-level CHECK constraints preserved and enforced
+      assert.throws(() =>
+        db.exec(
+          `INSERT INTO assignments (org_ref, dept_id, emp_code, unit_price, qty) VALUES (1, 10, 'E2', -1, 1)`,
+        ),
+      );
+      assert.throws(() =>
+        db.exec(
+          `INSERT INTO assignments (org_ref, dept_id, emp_code, unit_price, qty) VALUES (1, 10, 'E3', 10, 0)`,
+        ),
+      );
+      assert.throws(() =>
+        db.exec(
+          `INSERT INTO assignments (org_ref, dept_id, emp_code, unit_price, qty) VALUES (1, 10, 'E4', 2000, 3)`,
+        ),
+      );
+
+      // Deleting parent cascades via preserved composite FK
+      db.exec(`DELETE FROM parents WHERE org_id = 1 AND dept_id = 10`);
+      assert.equal(db.prepare('SELECT COUNT(*) AS cnt FROM assignments').get()?.cnt, 0);
+    });
+
+    it('alterColumn preserves single-column FK when references is undefined and removes it when references is null', () => {
+      db.exec(`
+        CREATE TABLE depts (id INTEGER PRIMARY KEY);
+        CREATE TABLE staff (
+          id INTEGER PRIMARY KEY,
+          dept_id INTEGER REFERENCES depts(id) ON DELETE SET NULL
+        );
+        INSERT INTO depts VALUES (1);
+        INSERT INTO staff VALUES (10, 1);
+      `);
+
+      // Omit references -> preserve single-column FK
+      alterTable(db, 'staff', {
+        action: 'alterColumn',
+        originalName: 'dept_id',
+        column: { name: 'dept_id', type: 'INTEGER', notnull: true },
+      });
+      let schema = getTableSchema(db, 'staff');
+      assert.equal(schema.columns[1].notnull, true);
+      assert.equal(schema.foreignKeys.length, 1);
+      assert.equal(schema.foreignKeys[0].onDelete, 'SET NULL');
+
+      // Explicit references: null -> remove single-column FK
+      alterTable(db, 'staff', {
+        action: 'alterColumn',
+        originalName: 'dept_id',
+        column: { name: 'dept_id', type: 'INTEGER', notnull: false, references: null },
+      });
+      schema = getTableSchema(db, 'staff');
+      assert.equal(schema.columns[1].notnull, false);
+      assert.equal(schema.foreignKeys.length, 0);
+    });
+
     it('rolls back completely when setting NOT NULL on a column containing NULL and restores PRAGMA foreign_keys = 1', () => {
       db.exec(`
         CREATE TABLE contacts (

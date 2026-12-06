@@ -217,6 +217,70 @@ describe('E2E smoke test (compiled dist/cli + dist/client)', () => {
     assert.equal(rebuildPayload.executed, true);
     assert.equal(rebuildPayload.rebuilt, true);
 
+    // 4b. PATCH /api/schema/tables/:name (alterColumn preview + execute)
+    const alterPreviewRes = await fetch(`${baseUrl}/api/schema/tables/employees?preview=true`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'alterColumn',
+        originalName: 'role',
+        column: {
+          name: 'role',
+          originalName: 'role',
+          type: 'TEXT',
+          notnull: true,
+          dfltValue: "'engineer'",
+        },
+      }),
+    });
+    assert.equal(alterPreviewRes.status, 200);
+    const alterPreviewPayload = (await alterPreviewRes.json()) as {
+      executed: boolean;
+      rebuilt: boolean;
+      sql: string;
+    };
+    assert.equal(alterPreviewPayload.executed, false);
+    assert.equal(alterPreviewPayload.rebuilt, true);
+
+    const alterRes = await fetch(`${baseUrl}/api/schema/tables/employees`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'alterColumn',
+        originalName: 'role',
+        column: {
+          name: 'role',
+          originalName: 'role',
+          type: 'TEXT',
+          notnull: true,
+          dfltValue: "'engineer'",
+        },
+      }),
+    });
+    assert.equal(alterRes.status, 200);
+    const alterPayload = (await alterRes.json()) as {
+      executed: boolean;
+      rebuilt: boolean;
+      sql: string;
+    };
+    assert.equal(alterPayload.executed, true);
+    assert.equal(alterPayload.rebuilt, true);
+
+    const afterAlterSchemaRes = await fetch(`${baseUrl}/api/schema`);
+    assert.equal(afterAlterSchemaRes.status, 200);
+    const afterAlterSchema = (await afterAlterSchemaRes.json()) as {
+      tables: Array<{
+        name: string;
+        columns: Array<{ name: string; dfltValue: string | null }>;
+        foreignKeys: Array<{ from: string; table: string; to: string }>;
+      }>;
+    };
+    const empTable = afterAlterSchema.tables.find((t) => t.name === 'employees');
+    assert.ok(empTable);
+    assert.equal(empTable.columns.find((c) => c.name === 'role')?.dfltValue, "'engineer'");
+    assert.equal(empTable.foreignKeys.length, 1);
+    assert.equal(empTable.foreignKeys[0].from, 'dept_id');
+
     // 5. POST /api/query
     const queryRes = await fetch(`${baseUrl}/api/query`, {
       method: 'POST',

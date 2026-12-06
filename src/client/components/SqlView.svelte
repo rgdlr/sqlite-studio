@@ -625,7 +625,7 @@
             <table class="w-full text-left border-collapse">
               <thead class="sticky top-0 z-10" style="background: var(--surface-2);">
                 <tr class="border-b" style="border-color: var(--border);">
-                  {#each currentResult.columns as col (col)}
+                  {#each currentResult.columns as col, cIdx (cIdx)}
                     <th class="px-3 py-1.5 font-semibold font-mono-code whitespace-nowrap border-r last:border-r-0" style="border-color: var(--border);">
                       {col}
                     </th>
@@ -635,7 +635,7 @@
               <tbody>
                 {#each currentResult.rows as row, rIdx (rIdx)}
                   <tr class="border-b" style="border-color: var(--border);">
-                    {#each currentResult.columns as col (col)}
+                    {#each currentResult.columns as col, cIdx (cIdx)}
                       {@const disp = formatCellDisplay(row[col] ?? null)}
                       <td
                         class="px-3 py-1.5 font-mono-code whitespace-nowrap max-w-80 truncate border-r last:border-r-0"
