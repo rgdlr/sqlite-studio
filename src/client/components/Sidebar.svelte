@@ -41,12 +41,6 @@
     studio.includeInternal = !studio.includeInternal;
     void studio.loadSchema();
   }
-
-  async function switchDb(path: string) {
-    menuOpen = false;
-    if (!path || path === studio.meta?.activePath) return;
-    await studio.selectDatabase('switch', path);
-  }
 </script>
 
 <svelte:window
@@ -115,35 +109,9 @@
         aria-hidden="true"
       ></div>
       <div
-        class="st-menu absolute left-3 right-3 top-14 z-50 p-2.5 space-y-3 text-xs"
+        class="st-menu absolute left-3 right-3 top-14 z-50 p-1.5 space-y-0.5 text-xs"
       >
-        {#if studio.meta?.databases.length}
-          <div class="space-y-1 max-h-44 overflow-y-auto">
-            <div class="px-2 text-[11px] font-medium" style="color: var(--muted);">
-              Databases
-            </div>
-            {#each studio.meta.databases as db (db.path)}
-              {@const isCur = db.path === studio.meta.activePath}
-              <button
-                type="button"
-                onclick={() => void switchDb(db.path)}
-                class="w-full px-2 py-1.5 rounded-md flex items-center justify-between gap-2 text-left cursor-pointer {isCur ? '' : 'st-menu-item'}"
-                style={isCur
-                  ? 'background: var(--accent-soft); color: var(--accent); font-weight: 600;'
-                  : 'color: var(--text);'}
-                title={db.path}
-              >
-                <span class="truncate">{db.name}</span>
-                {#if isCur}
-                  <Icon name="check" size={12} />
-                {/if}
-              </button>
-            {/each}
-          </div>
-        {/if}
-
-        <div class="space-y-0.5">
-          <button
+        <button
             type="button"
             onclick={() => {
               menuOpen = false;
@@ -177,7 +145,6 @@
               onchange={toggleInternal}
             />
           </label>
-        </div>
       </div>
     {/if}
 
