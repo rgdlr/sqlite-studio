@@ -3,3 +3,8 @@ dist/
 .worktrees/
 .superpowers/
 *.tsbuildinfo
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3

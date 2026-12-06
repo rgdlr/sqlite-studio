@@ -2,6 +2,16 @@
   "name": "sqlite-studio",
   "version": "0.1.0",
   "description": "Ultra-lightweight, zero-runtime-dependency SQLite studio CLI and web UI",
+  "keywords": [
+    "sqlite",
+    "sqlite-studio",
+    "sqlite3",
+    "node:sqlite",
+    "database",
+    "cli",
+    "gui",
+    "admin"
+  ],
   "type": "module",
   "license": "MIT",
   "engines": {
