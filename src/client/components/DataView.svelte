@@ -68,6 +68,7 @@
     original: CellValue;
   } | null>(null);
   let savingCell = $state(false);
+  let editInputEl = $state<HTMLInputElement | null>(null);
 
   // FK lookup helper (shared by inline edit & Add Row)
   let fkOptions = $state<Array<{ value: CellValue; label: string }>>([]);
@@ -289,6 +290,57 @@
     };
     fkOptions = [];
     fkLookupTarget = null;
+  }
+
+  function focusEditInput(node: HTMLInputElement) {
+    editInputEl = node;
+    node.focus();
+    if (!editingCell?.isNull) {
+      node.select();
+    }
+    return {
+      destroy() {
+        if (editInputEl === node) {
+          editInputEl = null;
+        }
+      },
+    };
+  }
+
+  function cancelInlineEdit() {
+    editingCell = null;
+    fkOptions = [];
+    fkLookupTarget = null;
+  }
+
+  function handleEditorKeydown(e: KeyboardEvent) {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      cancelInlineEdit();
+    } else if (e.key === 'Enter' && e.currentTarget === editInputEl) {
+      e.preventDefault();
+      void saveInlineEdit();
+    }
+  }
+
+  function handleEditorFocusOut(e: FocusEvent) {
+    const container = e.currentTarget as HTMLElement;
+    const next = e.relatedTarget as Node | null;
+    if (next && container.contains(next)) {
+      return;
+    }
+    void saveInlineEdit();
+  }
+
+  function toggleEditingNull() {
+    if (!editingCell) return;
+    editingCell.isNull = !editingCell.isNull;
+    editInputEl?.focus();
+    if (!editingCell.isNull) {
+      queueMicrotask(() => {
+        editInputEl?.select();
+      });
+    }
   }
 
   async function saveInlineEdit() {
@@ -794,31 +846,30 @@
                     ondblclick={() => startEditCell(rowIdx, col, val)}
                   >
                     {#if isEditing && editingCell}
-                      <div class="relative flex items-center gap-1">
+                      <div
+                        class="relative flex items-center gap-1"
+                        onfocusout={handleEditorFocusOut}
+                      >
                         <input
+                          use:focusEditInput
                           type="text"
-                          disabled={editingCell.isNull}
-                          bind:value={editingCell.value}
-                          onkeydown={(e) => {
-                            if (e.key === 'Enter') {
-                              e.preventDefault();
-                              void saveInlineEdit();
-                            } else if (e.key === 'Escape') {
-                              e.preventDefault();
-                              editingCell = null;
+                          readonly={editingCell.isNull}
+                          value={editingCell.isNull ? '' : editingCell.value}
+                          oninput={(e) => {
+                            if (editingCell && !editingCell.isNull) {
+                              editingCell.value = e.currentTarget.value;
                             }
                           }}
-                          onblur={() => void saveInlineEdit()}
+                          onkeydown={handleEditorKeydown}
                           placeholder={editingCell.isNull ? 'NULL' : '(empty string)'}
-                          class="flex-1 min-w-24 h-6 px-1.5 rounded border text-xs outline-none disabled:opacity-50"
+                          class="flex-1 min-w-20 h-6 px-1.5 rounded border text-xs outline-none {editingCell.isNull ? 'opacity-70 italic' : ''}"
                           style="background: var(--bg); border-color: var(--accent); color: var(--text);"
                         />
                         <button
                           type="button"
                           onmousedown={(e) => e.preventDefault()}
-                          onclick={() => {
-                            if (editingCell) editingCell.isNull = !editingCell.isNull;
-                          }}
+                          onclick={toggleEditingNull}
+                          onkeydown={handleEditorKeydown}
                           class="h-6 px-1.5 rounded border text-[10px] font-semibold cursor-pointer"
                           style={editingCell.isNull
                             ? 'background: var(--accent); border-color: var(--accent); color: var(--accent-fg);'
@@ -832,6 +883,7 @@
                             type="button"
                             onmousedown={(e) => e.preventDefault()}
                             onclick={() => void loadFkSuggestions(col.name, editingCell?.value ?? '')}
+                            onkeydown={handleEditorKeydown}
                             class="h-6 px-1.5 rounded border text-[10px] cursor-pointer"
                             style="background: var(--surface-2); border-color: var(--border); color: var(--accent);"
                             title="Lookup parent FK rows"
@@ -839,6 +891,31 @@
                             FK
                           </button>
                         {/if}
+                        <button
+                          type="button"
+                          disabled={savingCell}
+                          onmousedown={(e) => e.preventDefault()}
+                          onclick={() => void saveInlineEdit()}
+                          onkeydown={handleEditorKeydown}
+                          class="h-6 w-6 rounded border flex items-center justify-center cursor-pointer disabled:opacity-50"
+                          style="background: var(--accent); border-color: var(--accent); color: var(--accent-fg);"
+                          title="Save (Enter)"
+                          aria-label="Save cell"
+                        >
+                          <Icon name="check" size={11} />
+                        </button>
+                        <button
+                          type="button"
+                          onmousedown={(e) => e.preventDefault()}
+                          onclick={cancelInlineEdit}
+                          onkeydown={handleEditorKeydown}
+                          class="h-6 w-6 rounded border flex items-center justify-center cursor-pointer"
+                          style="background: var(--surface-2); border-color: var(--border); color: var(--muted);"
+                          title="Cancel (Escape)"
+                          aria-label="Cancel cell edit"
+                        >
+                          <Icon name="x" size={11} />
+                        </button>
 
                         {#if fk && fkLookupTarget === col.name && (fkOptions.length > 0 || fkLookupLoading)}
                           <div
