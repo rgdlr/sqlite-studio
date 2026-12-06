@@ -207,141 +207,96 @@
   }
 </script>
 
-<div class="flex-1 overflow-y-auto p-5 space-y-8 max-w-4xl text-xs">
+<div class="flex-1 overflow-y-auto p-5 text-xs">
   {#if mode === 'import'}
-    <!-- Export Section -->
-    <section class="space-y-3">
-      <div class="flex items-center gap-2">
-        <Icon name="download" size={15} />
-        <h2 class="text-sm font-semibold">Export Table or View</h2>
-      </div>
-      {#if exportObjects.length === 0}
-        <p style="color: var(--muted);">No tables or views available to export.</p>
-      {:else}
-        <div class="flex flex-wrap items-center gap-2">
-          <select
-            bind:value={exportTarget}
-            class="h-8 px-2.5 rounded border outline-none min-w-48"
-            style="background: var(--surface-2); border-color: var(--border); color: var(--text);"
-          >
-            {#each exportObjects as name (name)}
-              <option value={name}>{name}</option>
-            {/each}
-          </select>
-          <a
-            href={api.getExportTableUrl(exportTarget, 'csv')}
-            download
-            class="h-8 px-3 rounded border font-medium flex items-center gap-1.5"
-            style="background: var(--surface-2); border-color: var(--border); color: var(--text);"
-          >
-            <Icon name="download" size={12} />
-            <span>CSV</span>
-          </a>
-          <a
-            href={api.getExportTableUrl(exportTarget, 'json')}
-            download
-            class="h-8 px-3 rounded border font-medium flex items-center gap-1.5"
-            style="background: var(--surface-2); border-color: var(--border); color: var(--text);"
-          >
-            <Icon name="download" size={12} />
-            <span>JSON</span>
-          </a>
-          <a
-            href={api.getExportTableUrl(exportTarget, 'sql')}
-            download
-            class="h-8 px-3 rounded border font-medium flex items-center gap-1.5"
-            style="background: var(--surface-2); border-color: var(--border); color: var(--text);"
-          >
-            <Icon name="download" size={12} />
-            <span>SQL</span>
-          </a>
-        </div>
-      {/if}
-    </section>
-
-    <!-- Guided Importer -->
-    <section class="space-y-4">
-      <div class="flex items-center justify-between">
-        <div class="flex items-center gap-2">
-          <Icon name="upload" size={15} />
-          <h2 class="text-sm font-semibold">Import CSV / JSON</h2>
-        </div>
-        {#if studio.isReadonly}
-          <span class="px-2 py-0.5 rounded text-[11px]" style="background: var(--danger-soft); color: var(--danger);">
-            Disabled in --readonly mode
-          </span>
-        {/if}
-      </div>
-
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-        <div class="space-y-2">
+    <div class="max-w-6xl grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      <!-- Guided Importer (Main Column) -->
+      <section class="lg:col-span-8 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2">
-            <button
-              type="button"
-              onclick={() => (importFormat = 'csv')}
-              class="h-7 px-3 rounded border font-medium cursor-pointer"
-              style={importFormat === 'csv'
-                ? 'background: var(--accent-soft); border-color: var(--accent); color: var(--accent);'
-                : 'background: var(--surface-2); border-color: var(--border);'}
+            <Icon name="upload" size={15} />
+            <h2 class="text-sm font-semibold">Import Data</h2>
+          </div>
+
+          <div class="flex items-center gap-2">
+            {#if studio.isReadonly}
+              <span class="px-2 py-0.5 rounded text-[11px]" style="background: var(--danger-soft); color: var(--danger);">
+                Read-only
+              </span>
+            {/if}
+            <div
+              class="grid grid-cols-2 p-0.5 rounded-md border text-xs"
+              style="background: var(--surface-2); border-color: var(--border);"
             >
-              CSV
-            </button>
-            <button
-              type="button"
-              onclick={() => (importFormat = 'json')}
-              class="h-8 px-3 rounded-md border font-medium cursor-pointer"
-              style={importFormat === 'json'
-                ? 'background: var(--accent-soft); border-color: var(--accent); color: var(--accent);'
-                : 'background: var(--surface-2); border-color: var(--border);'}
-            >
-              JSON
-            </button>
+              <button
+                type="button"
+                onclick={() => (importFormat = 'csv')}
+                class="h-7 px-3 rounded font-medium cursor-pointer"
+                style={importFormat === 'csv'
+                  ? 'background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,0.12);'
+                  : 'color: var(--muted);'}
+              >
+                CSV
+              </button>
+              <button
+                type="button"
+                onclick={() => (importFormat = 'json')}
+                class="h-7 px-3 rounded font-medium cursor-pointer"
+                style={importFormat === 'json'
+                  ? 'background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,0.12);'
+                  : 'color: var(--muted);'}
+              >
+                JSON
+              </button>
+            </div>
             <label class="h-8 px-3 rounded-md border flex items-center gap-1.5 cursor-pointer" style="background: var(--surface-2); border-color: var(--border);">
               <Icon name="upload" size={12} />
               <span>Choose File</span>
               <input type="file" accept=".csv,.json,text/csv,application/json" onchange={handleFileUpload} class="hidden" />
             </label>
           </div>
-
-          <textarea
-            bind:value={importContent}
-            rows="6"
-            placeholder={importFormat === 'csv' ? 'id,name\n1,Alice\n2,Bob' : '[{"id": 1, "name": "Alice"}]'}
-            class="w-full p-2.5 rounded border font-mono-code outline-none"
-            style="background: var(--surface-2); border-color: var(--border); color: var(--text);"
-          ></textarea>
         </div>
 
-        <div class="space-y-2.5">
-          <div class="flex gap-2">
+        <textarea
+          bind:value={importContent}
+          rows="6"
+          placeholder={importFormat === 'csv' ? 'id,name\n1,Alice\n2,Bob' : '[{"id": 1, "name": "Alice"}]'}
+          class="w-full p-3 rounded-md border font-mono-code outline-none"
+          style="background: var(--surface-2); border-color: var(--border); color: var(--text);"
+        ></textarea>
+
+        <div class="flex flex-wrap items-center gap-3">
+          <div
+            class="grid grid-cols-2 p-0.5 rounded-md border shrink-0"
+            style="background: var(--surface-2); border-color: var(--border);"
+          >
             <button
               type="button"
               disabled={(studio.schema?.tables.length ?? 0) === 0}
               onclick={() => (targetMode = 'existing')}
-              class="flex-1 h-8 rounded-md border font-medium cursor-pointer disabled:opacity-40"
+              class="h-7 px-3 rounded font-medium cursor-pointer disabled:opacity-40"
               style={targetMode === 'existing'
-                ? 'background: var(--accent-soft); border-color: var(--accent); color: var(--accent);'
-                : 'background: var(--surface-2); border-color: var(--border);'}
+                ? 'background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,0.12);'
+                : 'color: var(--muted);'}
             >
               Existing Table
             </button>
             <button
               type="button"
               onclick={() => (targetMode = 'new')}
-              class="flex-1 h-8 rounded-md border font-medium cursor-pointer"
+              class="h-7 px-3 rounded font-medium cursor-pointer"
               style={targetMode === 'new'
-                ? 'background: var(--accent-soft); border-color: var(--accent); color: var(--accent);'
-                : 'background: var(--surface-2); border-color: var(--border);'}
+                ? 'background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,0.12);'
+                : 'color: var(--muted);'}
             >
-              Create New Table
+              New Table
             </button>
           </div>
 
           {#if targetMode === 'existing'}
             <select
               bind:value={existingTable}
-              class="w-full h-8 px-2.5 rounded border outline-none"
-              style="background: var(--surface-2); border-color: var(--border); color: var(--text);"
+              class="st-input flex-1 min-w-44"
             >
               {#each studio.schema?.tables ?? [] as t (t.name)}
                 <option value={t.name}>{t.name}</option>
@@ -352,140 +307,178 @@
               type="text"
               bind:value={newTableName}
               placeholder="new_table_name"
-              class="w-full h-8 px-2.5 rounded border font-mono-code outline-none"
-              style="background: var(--surface-2); border-color: var(--border); color: var(--text);"
+              class="st-input flex-1 min-w-44 font-mono-code"
             />
           {/if}
 
-          <label class="flex items-center gap-2 cursor-pointer">
+          <label class="flex items-center gap-1.5 cursor-pointer shrink-0">
             <input type="checkbox" bind:checked={emptyStringAsNull} />
-            <span>Treat empty strings <code class="font-mono-code">""</code> as <code class="font-mono-code">NULL</code></span>
+            <span>Empty <code class="font-mono-code">""</code> as <code class="font-mono-code">NULL</code></span>
           </label>
-
-          {#if preview.error}
-            <p style="color: var(--danger);">{preview.error}</p>
-          {:else if preview.headers.length > 0}
-            <p style="color: var(--muted);">
-              Detected {preview.headers.length} columns and {preview.totalRows} row{preview.totalRows === 1 ? '' : 's'}.
-            </p>
-          {/if}
-        </div>
-      </div>
-
-      {#if preview.headers.length > 0 && !preview.error}
-        <div class="space-y-2">
-          <h3 class="font-semibold" style="color: var(--muted);">Column Mapping</h3>
-          <div class="overflow-x-auto rounded border" style="border-color: var(--border);">
-            <table class="w-full text-left border-collapse">
-              <thead>
-                <tr class="border-b text-[11px]" style="border-color: var(--border); background: var(--surface-2); color: var(--muted);">
-                  <th class="px-3 py-1.5">Source Column</th>
-                  <th class="px-3 py-1.5">Sample</th>
-                  <th class="px-3 py-1.5">Target Column</th>
-                  <th class="px-3 py-1.5">Skip</th>
-                </tr>
-              </thead>
-              <tbody>
-                {#each preview.headers as h, idx (idx)}
-                  {@const skipped = columnMap[h] === ''}
-                  <tr class="border-b last:border-b-0" style="border-color: var(--border);">
-                    <td class="px-3 py-1.5 font-mono-code">{h}</td>
-                    <td class="px-3 py-1.5 font-mono-code max-w-44 truncate" style="color: var(--muted);">
-                      {preview.rows[0]?.[idx] ?? '—'}
-                    </td>
-                    <td class="px-3 py-1.5">
-                      {#if targetMode === 'existing' && existingCols.length > 0}
-                        <select
-                          disabled={skipped}
-                          value={columnMap[h] ?? h}
-                          onchange={(e) => (columnMap = { ...columnMap, [h]: (e.currentTarget as HTMLSelectElement).value })}
-                          class="h-7 px-2 rounded border font-mono-code outline-none disabled:opacity-40"
-                          style="background: var(--surface-2); border-color: var(--border); color: var(--text);"
-                        >
-                          <option value={h}>{h}</option>
-                          {#each existingCols as ec (ec)}
-                            {#if ec !== h}
-                              <option value={ec}>{ec}</option>
-                            {/if}
-                          {/each}
-                        </select>
-                      {:else}
-                        <input
-                          type="text"
-                          disabled={skipped}
-                          value={columnMap[h] ?? h}
-                          oninput={(e) => (columnMap = { ...columnMap, [h]: (e.currentTarget as HTMLInputElement).value })}
-                          class="h-7 px-2 rounded border font-mono-code outline-none disabled:opacity-40"
-                          style="background: var(--surface-2); border-color: var(--border); color: var(--text);"
-                        />
-                      {/if}
-                    </td>
-                    <td class="px-3 py-1.5">
-                      <input
-                        type="checkbox"
-                        checked={skipped}
-                        onchange={(e) => {
-                          const checked = (e.currentTarget as HTMLInputElement).checked;
-                          columnMap = { ...columnMap, [h]: checked ? '' : h };
-                        }}
-                      />
-                    </td>
-                  </tr>
-                {/each}
-              </tbody>
-            </table>
-          </div>
         </div>
 
-        {#if preview.rows.length > 0}
-          <div class="space-y-1.5">
-            <h3 class="font-semibold" style="color: var(--muted);">Preview (first {preview.rows.length} rows)</h3>
-            <div class="overflow-x-auto max-h-48 rounded border" style="border-color: var(--border);">
+        {#if preview.error}
+          <p style="color: var(--danger);">{preview.error}</p>
+        {:else if preview.headers.length > 0}
+          <p class="text-[11px]" style="color: var(--muted);">
+            Detected {preview.headers.length} columns and {preview.totalRows} row{preview.totalRows === 1 ? '' : 's'}.
+          </p>
+        {/if}
+
+        {#if preview.headers.length > 0 && !preview.error}
+          <div class="space-y-2">
+            <h3 class="text-[11px] font-medium" style="color: var(--muted);">Column Mapping</h3>
+            <div class="overflow-x-auto rounded-lg border" style="border-color: var(--border);">
               <table class="w-full text-left border-collapse">
                 <thead>
-                  <tr class="border-b" style="border-color: var(--border); background: var(--surface-2);">
-                    {#each preview.headers as h, ci (ci)}
-                      <th class="px-2.5 py-1.5 font-mono-code whitespace-nowrap">{h}</th>
-                    {/each}
+                  <tr class="border-b text-[11px]" style="border-color: var(--border); background: var(--surface-2); color: var(--muted);">
+                    <th class="px-3 py-1.5">Source</th>
+                    <th class="px-3 py-1.5">Sample</th>
+                    <th class="px-3 py-1.5">Target</th>
+                    <th class="px-3 py-1.5">Skip</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {#each preview.rows as r, ri (ri)}
+                  {#each preview.headers as h, idx (idx)}
+                    {@const skipped = columnMap[h] === ''}
                     <tr class="border-b last:border-b-0" style="border-color: var(--border);">
-                      {#each preview.headers as _, ci (ci)}
-                        <td class="px-2.5 py-1 font-mono-code whitespace-nowrap max-w-48 truncate">{r[ci] ?? ''}</td>
-                      {/each}
+                      <td class="px-3 py-1.5 font-mono-code">{h}</td>
+                      <td class="px-3 py-1.5 font-mono-code max-w-44 truncate" style="color: var(--muted);">
+                        {preview.rows[0]?.[idx] ?? '—'}
+                      </td>
+                      <td class="px-3 py-1.5">
+                        {#if targetMode === 'existing' && existingCols.length > 0}
+                          <select
+                            disabled={skipped}
+                            value={columnMap[h] ?? h}
+                            onchange={(e) => (columnMap = { ...columnMap, [h]: (e.currentTarget as HTMLSelectElement).value })}
+                            class="h-7 px-2 rounded-md border font-mono-code outline-none disabled:opacity-40"
+                            style="background: var(--surface-2); border-color: var(--border); color: var(--text);"
+                          >
+                            <option value={h}>{h}</option>
+                            {#each existingCols as ec (ec)}
+                              {#if ec !== h}
+                                <option value={ec}>{ec}</option>
+                              {/if}
+                            {/each}
+                          </select>
+                        {:else}
+                          <input
+                            type="text"
+                            disabled={skipped}
+                            value={columnMap[h] ?? h}
+                            oninput={(e) => (columnMap = { ...columnMap, [h]: (e.currentTarget as HTMLInputElement).value })}
+                            class="h-7 px-2 rounded-md border font-mono-code outline-none disabled:opacity-40"
+                            style="background: var(--surface-2); border-color: var(--border); color: var(--text);"
+                          />
+                        {/if}
+                      </td>
+                      <td class="px-3 py-1.5">
+                        <input
+                          type="checkbox"
+                          checked={skipped}
+                          onchange={(e) => {
+                            const checked = (e.currentTarget as HTMLInputElement).checked;
+                            columnMap = { ...columnMap, [h]: checked ? '' : h };
+                          }}
+                        />
+                      </td>
                     </tr>
                   {/each}
                 </tbody>
               </table>
             </div>
           </div>
+
+          {#if preview.rows.length > 0}
+            <div class="space-y-2">
+              <h3 class="text-[11px] font-medium" style="color: var(--muted);">Preview (first {preview.rows.length} rows)</h3>
+              <div class="overflow-x-auto max-h-48 rounded-lg border" style="border-color: var(--border);">
+                <table class="w-full text-left border-collapse">
+                  <thead>
+                    <tr class="border-b text-[11px]" style="border-color: var(--border); background: var(--surface-2); color: var(--muted);">
+                      {#each preview.headers as h, ci (ci)}
+                        <th class="px-2.5 py-1.5 font-mono-code whitespace-nowrap">{h}</th>
+                      {/each}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {#each preview.rows as r, ri (ri)}
+                      <tr class="border-b last:border-b-0" style="border-color: var(--border);">
+                        {#each preview.headers as _, ci (ci)}
+                          <td class="px-2.5 py-1 font-mono-code whitespace-nowrap max-w-48 truncate">{r[ci] ?? ''}</td>
+                        {/each}
+                      </tr>
+                    {/each}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          {/if}
         {/if}
-      {/if}
 
-      {#if importError}
-        <p class="font-medium" style="color: var(--danger);">{importError}</p>
-      {/if}
-      {#if importResult}
-        <p class="font-medium" style="color: var(--success);">
-          Inserted {importResult.inserted} row{importResult.inserted === 1 ? '' : 's'} into "{importResult.table}".
-        </p>
-      {/if}
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <div class="min-w-0">
+            {#if importError}
+              <p class="font-medium" style="color: var(--danger);">{importError}</p>
+            {:else if importResult}
+              <p class="font-medium" style="color: var(--success);">
+                Inserted {importResult.inserted} row{importResult.inserted === 1 ? '' : 's'} into "{importResult.table}".
+              </p>
+            {/if}
+          </div>
 
-      <div class="flex justify-end">
-        <button
-          type="button"
-          disabled={studio.isReadonly || importing || !importContent.trim() || !!preview.error || (targetMode === 'new' ? !newTableName.trim() : !existingTable)}
-          onclick={executeImport}
-          class="h-8 px-4 rounded font-semibold cursor-pointer disabled:opacity-40"
-          style="background: var(--accent); color: var(--accent-fg);"
-        >
-          {importing ? 'Importing...' : 'Run Import'}
-        </button>
-      </div>
-    </section>
+          <button
+            type="button"
+            disabled={studio.isReadonly || importing || !importContent.trim() || !!preview.error || (targetMode === 'new' ? !newTableName.trim() : !existingTable)}
+            onclick={executeImport}
+            class="h-8 px-4 rounded-md font-semibold cursor-pointer disabled:opacity-40 shrink-0"
+            style="background: var(--accent); color: var(--accent-fg);"
+          >
+            {importing ? 'Importing...' : 'Run Import'}
+          </button>
+        </div>
+      </section>
+
+      <!-- Export Section (Right Column) -->
+      <section class="lg:col-span-4 space-y-4">
+        <div class="flex items-center gap-2">
+          <Icon name="download" size={15} />
+          <h2 class="text-sm font-semibold">Export</h2>
+        </div>
+
+        {#if exportObjects.length === 0}
+          <p style="color: var(--muted);">No tables or views available to export.</p>
+        {:else}
+          <div class="space-y-3">
+            <label class="flex flex-col gap-1.5">
+              <span class="text-[11px] font-medium" style="color: var(--muted);">Table or View</span>
+              <select bind:value={exportTarget} class="st-input">
+                {#each exportObjects as name (name)}
+                  <option value={name}>{name}</option>
+                {/each}
+              </select>
+            </label>
+
+            <div class="grid grid-cols-3 gap-2">
+              {#each ['csv', 'json', 'sql'] as fmt (fmt)}
+                <a
+                  href={api.getExportTableUrl(exportTarget, fmt as 'csv' | 'json' | 'sql')}
+                  download
+                  class="h-9 px-3 rounded-md border font-medium flex items-center justify-center gap-1.5 uppercase hover:opacity-90"
+                  style="background: var(--surface-2); border-color: var(--border); color: var(--text);"
+                >
+                  <Icon name="download" size={12} />
+                  <span>{fmt}</span>
+                </a>
+              {/each}
+            </div>
+          </div>
+        {/if}
+      </section>
+    </div>
   {:else}
+    <div class="max-w-4xl space-y-8">
     <!-- Info & Maintenance View -->
     <section class="space-y-4">
       <div class="flex items-center justify-between">
@@ -622,5 +615,6 @@
         </div>
       {/if}
     </section>
+    </div>
   {/if}
 </div>
