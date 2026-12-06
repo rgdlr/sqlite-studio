@@ -6,7 +6,6 @@
   import Sidebar from './components/Sidebar.svelte';
   import SqlView from './components/SqlView.svelte';
   import StructureView from './components/StructureView.svelte';
-  import TopBar from './components/TopBar.svelte';
   import TransferInfoView from './components/TransferInfoView.svelte';
   import { studio, type StudioTab } from './lib/state.svelte.js';
 
@@ -46,8 +45,6 @@
 </script>
 
 <div class="h-full flex flex-col overflow-hidden">
-  <TopBar onToggleSidebar={() => (sidebarOpen = !sidebarOpen)} />
-
   {#if studio.loading && !studio.meta}
     <div class="flex-1 flex items-center justify-center text-sm" style="color: var(--muted);">
       Loading SQLite Studio...
@@ -70,19 +67,30 @@
         class="w-full max-w-md rounded-xl border p-6 shadow-xl space-y-5"
         style="background: var(--surface); border-color: var(--border);"
       >
-        <div class="flex items-center gap-3">
-          <div
-            class="w-10 h-10 rounded-lg flex items-center justify-center"
-            style="background: var(--accent-soft); color: var(--accent);"
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <div
+              class="w-10 h-10 rounded-lg flex items-center justify-center shrink-0"
+              style="background: var(--accent-soft); color: var(--accent);"
+            >
+              <Icon name="database" size={20} />
+            </div>
+            <div class="min-w-0">
+              <h1 class="text-base font-semibold">No Database Open</h1>
+              <p class="text-xs truncate" style="color: var(--muted);">
+                No SQLite databases were detected in {studio.meta.cwd}.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onclick={() => studio.toggleTheme()}
+            class="w-8 h-8 rounded-md border flex items-center justify-center shrink-0 cursor-pointer"
+            style="background: var(--surface-2); border-color: var(--border); color: var(--text);"
+            aria-label="Toggle theme"
           >
-            <Icon name="database" size={20} />
-          </div>
-          <div>
-            <h1 class="text-base font-semibold">No Database Open</h1>
-            <p class="text-xs" style="color: var(--muted);">
-              No SQLite databases were detected in {studio.meta.cwd}.
-            </p>
-          </div>
+            <Icon name={studio.theme === 'dark' ? 'sun' : 'moon'} size={15} />
+          </button>
         </div>
 
         <form onsubmit={handleWelcomeSubmit} class="space-y-3 text-xs">
@@ -146,10 +154,20 @@
       <main class="flex-1 flex flex-col min-w-0 min-h-0">
         <!-- Tab Bar -->
         <div
-          class="h-10 px-3 border-b flex items-center justify-between gap-3 shrink-0"
+          class="h-10 px-3 border-b flex items-center justify-between gap-2 shrink-0"
           style="background: var(--surface); border-color: var(--border);"
         >
           <div class="flex items-center gap-1 overflow-x-auto no-scrollbar min-w-0">
+            <button
+              type="button"
+              onclick={() => (sidebarOpen = !sidebarOpen)}
+              class="md:hidden w-7 h-7 mr-1 rounded-md border flex items-center justify-center shrink-0 cursor-pointer"
+              style="background: var(--surface-2); border-color: var(--border); color: var(--text);"
+              aria-label="Toggle schema sidebar"
+              title="Toggle schema sidebar"
+            >
+              <Icon name="menu" size={14} />
+            </button>
             {#each TABS as tab (tab.id)}
               <button
                 type="button"

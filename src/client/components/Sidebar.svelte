@@ -36,21 +36,98 @@
     studio.includeInternal = !studio.includeInternal;
     void studio.loadSchema();
   }
+
+  async function handleDbSwitch(e: Event) {
+    const path = (e.currentTarget as HTMLSelectElement).value;
+    if (!path || path === studio.meta?.activePath) return;
+    await studio.selectDatabase('switch', path);
+  }
 </script>
 
 {#if open}
   <div
-    class="md:hidden fixed inset-0 top-12 z-30 bg-black/45"
+    class="md:hidden fixed inset-0 z-30 bg-black/45"
     onclick={() => onClose?.()}
     aria-hidden="true"
   ></div>
 {/if}
 
 <aside
-  class="{open ? 'fixed inset-y-0 top-12 left-0 z-40 flex shadow-2xl' : 'hidden'} md:static md:flex md:shadow-none w-64 shrink-0 border-r flex-col min-h-0 select-none"
+  class="{open ? 'fixed inset-y-0 left-0 z-40 flex shadow-2xl' : 'hidden'} md:static md:flex md:shadow-none w-64 shrink-0 border-r flex-col min-h-0 select-none"
   style="background: var(--surface); border-color: var(--border);"
 >
-  <div class="p-2.5 border-b" style="border-color: var(--border);">
+  <div class="p-2.5 border-b space-y-2" style="border-color: var(--border);">
+    <div class="flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 font-semibold text-sm tracking-tight min-w-0">
+        <span
+          class="w-7 h-7 rounded-md flex items-center justify-center shrink-0"
+          style="background: var(--accent-soft); color: var(--accent);"
+        >
+          <Icon name="database" size={15} />
+        </span>
+        <span class="truncate">SQLite Studio</span>
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        {#if studio.meta}
+          <span
+            class="inline-flex items-center gap-1 h-6 px-1.5 rounded text-[10px] font-semibold tracking-wide border"
+            style={studio.meta.readonly
+              ? 'background: var(--danger-soft); border-color: var(--danger); color: var(--danger);'
+              : 'background: var(--accent-soft); border-color: var(--accent); color: var(--accent);'}
+          >
+            {#if studio.meta.readonly}
+              <Icon name="lock" size={10} />
+              RO
+            {:else}
+              RW
+            {/if}
+          </span>
+        {/if}
+
+        <button
+          type="button"
+          onclick={() => studio.toggleTheme()}
+          class="w-7 h-7 rounded-md border flex items-center justify-center cursor-pointer hover:opacity-90"
+          style="background: var(--surface-2); border-color: var(--border); color: var(--text);"
+          title={studio.theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+          aria-label="Toggle theme"
+        >
+          <Icon name={studio.theme === 'dark' ? 'sun' : 'moon'} size={14} />
+        </button>
+      </div>
+    </div>
+
+    {#if studio.meta}
+      <div class="flex items-center gap-1.5">
+        {#if studio.meta.databases.length > 0}
+          <select
+            aria-label="Active database"
+            value={studio.meta.activePath ?? ''}
+            onchange={handleDbSwitch}
+            class="st-input flex-1 min-w-0 font-medium truncate"
+          >
+            {#each studio.meta.databases as db (db.path)}
+              <option value={db.path} title={db.path}>{db.name}</option>
+            {/each}
+          </select>
+        {/if}
+        <button
+          type="button"
+          onclick={() => (studio.modal = 'db')}
+          class="h-8 {studio.meta.databases.length > 0 ? 'w-8 justify-center' : 'flex-1 justify-center gap-1.5 px-2.5'} rounded-md border text-xs font-medium flex items-center shrink-0 cursor-pointer hover:opacity-90"
+          style="background: var(--surface-2); border-color: var(--border); color: var(--text);"
+          title="Open or create a database file"
+          aria-label="Open or create a database file"
+        >
+          <Icon name="plus" size={13} />
+          {#if studio.meta.databases.length === 0}
+            <span>Open / New DB</span>
+          {/if}
+        </button>
+      </div>
+    {/if}
+
     <div class="relative flex items-center">
       <span class="absolute left-2.5 pointer-events-none" style="color: var(--muted);">
         <Icon name="search" size={13} />
@@ -250,15 +327,19 @@
     </section>
   </div>
 
-  <div class="p-2.5 border-t text-xs flex items-center justify-between" style="border-color: var(--border);">
+  <div class="p-2.5 border-t text-xs flex items-center justify-between gap-2" style="border-color: var(--border);">
     <label class="flex items-center gap-2 cursor-pointer select-none" style="color: var(--muted);">
       <input
         type="checkbox"
         checked={studio.includeInternal}
         onchange={toggleInternal}
-        class="rounded"
       />
       <span>Internal (sqlite_*)</span>
     </label>
+    {#if studio.meta?.sqliteVersion}
+      <span class="text-[10px] font-mono-code tabular-nums shrink-0" style="color: var(--muted);">
+        v{studio.meta.sqliteVersion}
+      </span>
+    {/if}
   </div>
 </aside>
