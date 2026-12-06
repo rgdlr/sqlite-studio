@@ -229,6 +229,66 @@ select {
   border-color: var(--muted);
 }
 
+.st-menu {
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: 0 16px 40px -12px rgba(0, 0, 0, 0.4);
+  animation: st-pop 140ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.st-menu-item {
+  transition: background-color 110ms ease;
+}
+
+.st-menu-item:hover {
+  background: var(--surface-2);
+}
+
+.st-backdrop {
+  animation: st-fade 140ms ease-out;
+}
+
+.st-modal {
+  animation: st-pop 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.st-drawer {
+  animation: st-slide-right 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes st-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes st-pop {
+  from { opacity: 0; transform: scale(0.97) translateY(-4px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes st-slide-right {
+  from { opacity: 0.6; transform: translateX(20px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@media (max-width: 639px) {
+  input:not([type="checkbox"]):not([type="file"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .st-menu,
+  .st-backdrop,
+  .st-modal,
+  .st-drawer {
+    animation: none;
+  }
+}
+
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;

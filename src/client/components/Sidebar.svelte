@@ -115,21 +115,20 @@
         aria-hidden="true"
       ></div>
       <div
-        class="absolute left-2.5 right-2.5 top-12 z-50 rounded-lg border shadow-2xl p-2 space-y-2 text-xs"
-        style="background: var(--surface); border-color: var(--border);"
+        class="st-menu absolute left-2.5 right-2.5 top-13 z-50 p-2 space-y-2 text-xs"
       >
-        <div class="px-1.5 py-1 flex items-center justify-between border-b" style="border-color: var(--border);">
-          <span class="font-semibold">SQLite Studio</span>
+        <div class="px-2 py-1 flex items-center justify-between border-b" style="border-color: var(--border);">
+          <span class="font-semibold tracking-tight">SQLite Studio</span>
           {#if studio.meta?.sqliteVersion}
             <span class="text-[10px] font-mono-code tabular-nums" style="color: var(--muted);">
-              SQLite v{studio.meta.sqliteVersion}
+              v{studio.meta.sqliteVersion}
             </span>
           {/if}
         </div>
 
         {#if studio.meta?.databases.length}
-          <div class="space-y-0.5 max-h-40 overflow-y-auto">
-            <div class="px-1.5 text-[10px] font-semibold uppercase tracking-wider" style="color: var(--muted);">
+          <div class="space-y-0.5 max-h-44 overflow-y-auto">
+            <div class="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider" style="color: var(--muted);">
               Databases
             </div>
             {#each studio.meta.databases as db (db.path)}
@@ -137,7 +136,7 @@
               <button
                 type="button"
                 onclick={() => void switchDb(db.path)}
-                class="w-full px-2 py-1.5 rounded-md flex items-center justify-between gap-2 text-left cursor-pointer"
+                class="w-full px-2 py-1.5 rounded-md flex items-center justify-between gap-2 text-left cursor-pointer {isCur ? '' : 'st-menu-item'}"
                 style={isCur
                   ? 'background: var(--accent-soft); color: var(--accent); font-weight: 600;'
                   : 'color: var(--text);'}
@@ -152,24 +151,24 @@
           </div>
         {/if}
 
-        <div class="pt-1 border-t space-y-1" style="border-color: var(--border);">
+        <div class="pt-1.5 border-t space-y-0.5" style="border-color: var(--border);">
           <button
             type="button"
             onclick={() => {
               menuOpen = false;
               studio.modal = 'db';
             }}
-            class="w-full px-2 py-1.5 rounded-md flex items-center gap-2 text-left cursor-pointer hover:opacity-85"
+            class="st-menu-item w-full px-2 py-1.5 rounded-md flex items-center gap-2 text-left cursor-pointer"
             style="color: var(--text);"
           >
             <Icon name="plus" size={13} />
-            <span>Open or Create Database...</span>
+            <span>Open or Create DB...</span>
           </button>
 
           <button
             type="button"
             onclick={() => studio.toggleTheme()}
-            class="w-full px-2 py-1.5 rounded-md flex items-center justify-between text-left cursor-pointer hover:opacity-85"
+            class="st-menu-item w-full px-2 py-1.5 rounded-md flex items-center justify-between text-left cursor-pointer"
             style="color: var(--text);"
           >
             <span class="flex items-center gap-2">
@@ -178,6 +177,15 @@
             </span>
             <span class="text-[11px] capitalize" style="color: var(--muted);">{studio.theme}</span>
           </button>
+
+          <label class="st-menu-item w-full px-2 py-1.5 rounded-md flex items-center justify-between cursor-pointer select-none">
+            <span style="color: var(--text);">Internal tables</span>
+            <input
+              type="checkbox"
+              checked={studio.includeInternal}
+              onchange={toggleInternal}
+            />
+          </label>
         </div>
       </div>
     {/if}
@@ -379,21 +387,5 @@
         </ul>
       {/if}
     </section>
-  </div>
-
-  <div class="p-2.5 border-t text-xs flex items-center justify-between gap-2" style="border-color: var(--border);">
-    <label class="flex items-center gap-2 cursor-pointer select-none" style="color: var(--muted);">
-      <input
-        type="checkbox"
-        checked={studio.includeInternal}
-        onchange={toggleInternal}
-      />
-      <span>Internal (sqlite_*)</span>
-    </label>
-    {#if studio.meta?.sqliteVersion}
-      <span class="text-[10px] font-mono-code tabular-nums shrink-0" style="color: var(--muted);">
-        v{studio.meta.sqliteVersion}
-      </span>
-    {/if}
   </div>
 </aside>
