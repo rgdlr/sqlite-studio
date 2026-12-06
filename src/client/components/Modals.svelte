@@ -266,13 +266,13 @@
 
 {#if studio.modal === 'create-table'}
   <div
-    class="st-backdrop"
+    class="st-drawer-backdrop"
     role="presentation"
     onclick={(e) => {
       if (e.target === e.currentTarget && !creatingTable) studio.modal = null;
     }}
   >
-    <div class="st-modal max-w-4xl max-h-[90vh]">
+    <div class="st-drawer !max-w-2xl">
       <div class="st-modal-head">
         <div class="flex items-center gap-2">
           <span style="color: var(--accent);"><Icon name="table" size={15} /></span>
@@ -547,13 +547,13 @@
 
 {#if studio.modal === 'create-view'}
   <div
-    class="st-backdrop"
+    class="st-drawer-backdrop"
     role="presentation"
     onclick={(e) => {
       if (e.target === e.currentTarget && !creatingView) studio.modal = null;
     }}
   >
-    <div class="st-modal max-w-2xl">
+    <div class="st-drawer !max-w-xl">
       <div class="st-modal-head">
         <div class="flex items-center gap-2">
           <span style="color: var(--accent);"><Icon name="view" size={15} /></span>
@@ -564,8 +564,8 @@
         </button>
       </div>
 
-      <form onsubmit={handleCreateView} class="flex flex-col text-xs">
-        <div class="p-4 space-y-3">
+      <form onsubmit={handleCreateView} class="flex-1 flex flex-col min-h-0 text-xs">
+        <div class="flex-1 overflow-y-auto p-4 space-y-3">
           <div class="flex flex-wrap items-end gap-3">
             <label class="flex-1 min-w-44 space-y-1">
               <span class="font-medium" style="color: var(--muted);">View Name</span>
