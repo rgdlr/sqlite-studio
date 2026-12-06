@@ -12,6 +12,11 @@
 
   let filterText = $state('');
   let expanded = $state<Record<string, boolean>>({});
+  let menuOpen = $state(false);
+
+  let activeDbName = $derived(
+    studio.meta?.databases.find((d) => d.path === studio.meta?.activePath)?.name ?? 'SQLite Studio'
+  );
 
   let filteredTables = $derived.by(() => {
     const q = filterText.trim().toLowerCase();
@@ -37,12 +42,18 @@
     void studio.loadSchema();
   }
 
-  async function handleDbSwitch(e: Event) {
-    const path = (e.currentTarget as HTMLSelectElement).value;
+  async function switchDb(path: string) {
+    menuOpen = false;
     if (!path || path === studio.meta?.activePath) return;
     await studio.selectDatabase('switch', path);
   }
 </script>
+
+<svelte:window
+  onkeydown={(e) => {
+    if (e.key === 'Escape' && menuOpen) menuOpen = false;
+  }}
+/>
 
 {#if open}
   <div
@@ -56,75 +67,118 @@
   class="{open ? 'fixed inset-y-0 left-0 z-40 flex shadow-2xl' : 'hidden'} md:static md:flex md:shadow-none w-64 shrink-0 border-r flex-col min-h-0 select-none"
   style="background: var(--surface); border-color: var(--border);"
 >
-  <div class="p-2.5 border-b space-y-2" style="border-color: var(--border);">
-    <div class="flex items-center justify-between gap-2">
-      <div class="flex items-center gap-2 font-semibold text-sm tracking-tight min-w-0">
+  <div class="p-2.5 border-b space-y-2 relative" style="border-color: var(--border);">
+    <button
+      type="button"
+      onclick={() => (menuOpen = !menuOpen)}
+      aria-expanded={menuOpen}
+      aria-label="Workspace menu"
+      class="w-full h-9 px-2 rounded-md border flex items-center justify-between gap-2 cursor-pointer hover:opacity-95"
+      style="background: var(--surface-2); border-color: var(--border); color: var(--text);"
+    >
+      <span class="flex items-center gap-2 min-w-0">
         <span
-          class="w-7 h-7 rounded-md flex items-center justify-center shrink-0"
+          class="w-6 h-6 rounded flex items-center justify-center shrink-0"
           style="background: var(--accent-soft); color: var(--accent);"
         >
-          <Icon name="database" size={15} />
+          <Icon name="database" size={13} />
         </span>
-        <span class="truncate">SQLite Studio</span>
-      </div>
+        <span class="text-xs font-semibold truncate">{activeDbName}</span>
+      </span>
 
-      <div class="flex items-center gap-1.5 shrink-0">
+      <span class="flex items-center gap-1.5 shrink-0">
         {#if studio.meta}
           <span
-            class="inline-flex items-center gap-1 h-6 px-1.5 rounded text-[10px] font-semibold tracking-wide border"
+            class="inline-flex items-center gap-0.5 h-5 px-1.5 rounded text-[10px] font-semibold tracking-wide"
             style={studio.meta.readonly
-              ? 'background: var(--danger-soft); border-color: var(--danger); color: var(--danger);'
-              : 'background: var(--accent-soft); border-color: var(--accent); color: var(--accent);'}
+              ? 'background: var(--danger-soft); color: var(--danger);'
+              : 'background: var(--accent-soft); color: var(--accent);'}
           >
             {#if studio.meta.readonly}
-              <Icon name="lock" size={10} />
+              <Icon name="lock" size={9} />
               RO
             {:else}
               RW
             {/if}
           </span>
         {/if}
+        <span class="transition-transform {menuOpen ? 'rotate-90' : ''}" style="color: var(--muted);">
+          <Icon name="chevron" size={13} />
+        </span>
+      </span>
+    </button>
 
-        <button
-          type="button"
-          onclick={() => studio.toggleTheme()}
-          class="w-7 h-7 rounded-md border flex items-center justify-center cursor-pointer hover:opacity-90"
-          style="background: var(--surface-2); border-color: var(--border); color: var(--text);"
-          title={studio.theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-          aria-label="Toggle theme"
-        >
-          <Icon name={studio.theme === 'dark' ? 'sun' : 'moon'} size={14} />
-        </button>
-      </div>
-    </div>
-
-    {#if studio.meta}
-      <div class="flex items-center gap-1.5">
-        {#if studio.meta.databases.length > 0}
-          <select
-            aria-label="Active database"
-            value={studio.meta.activePath ?? ''}
-            onchange={handleDbSwitch}
-            class="st-input flex-1 min-w-0 font-medium truncate"
-          >
-            {#each studio.meta.databases as db (db.path)}
-              <option value={db.path} title={db.path}>{db.name}</option>
-            {/each}
-          </select>
-        {/if}
-        <button
-          type="button"
-          onclick={() => (studio.modal = 'db')}
-          class="h-8 {studio.meta.databases.length > 0 ? 'w-8 justify-center' : 'flex-1 justify-center gap-1.5 px-2.5'} rounded-md border text-xs font-medium flex items-center shrink-0 cursor-pointer hover:opacity-90"
-          style="background: var(--surface-2); border-color: var(--border); color: var(--text);"
-          title="Open or create a database file"
-          aria-label="Open or create a database file"
-        >
-          <Icon name="plus" size={13} />
-          {#if studio.meta.databases.length === 0}
-            <span>Open / New DB</span>
+    {#if menuOpen}
+      <div
+        class="fixed inset-0 z-40"
+        onclick={() => (menuOpen = false)}
+        aria-hidden="true"
+      ></div>
+      <div
+        class="absolute left-2.5 right-2.5 top-12 z-50 rounded-lg border shadow-2xl p-2 space-y-2 text-xs"
+        style="background: var(--surface); border-color: var(--border);"
+      >
+        <div class="px-1.5 py-1 flex items-center justify-between border-b" style="border-color: var(--border);">
+          <span class="font-semibold">SQLite Studio</span>
+          {#if studio.meta?.sqliteVersion}
+            <span class="text-[10px] font-mono-code tabular-nums" style="color: var(--muted);">
+              SQLite v{studio.meta.sqliteVersion}
+            </span>
           {/if}
-        </button>
+        </div>
+
+        {#if studio.meta?.databases.length}
+          <div class="space-y-0.5 max-h-40 overflow-y-auto">
+            <div class="px-1.5 text-[10px] font-semibold uppercase tracking-wider" style="color: var(--muted);">
+              Databases
+            </div>
+            {#each studio.meta.databases as db (db.path)}
+              {@const isCur = db.path === studio.meta.activePath}
+              <button
+                type="button"
+                onclick={() => void switchDb(db.path)}
+                class="w-full px-2 py-1.5 rounded-md flex items-center justify-between gap-2 text-left cursor-pointer"
+                style={isCur
+                  ? 'background: var(--accent-soft); color: var(--accent); font-weight: 600;'
+                  : 'color: var(--text);'}
+                title={db.path}
+              >
+                <span class="truncate">{db.name}</span>
+                {#if isCur}
+                  <Icon name="check" size={12} />
+                {/if}
+              </button>
+            {/each}
+          </div>
+        {/if}
+
+        <div class="pt-1 border-t space-y-1" style="border-color: var(--border);">
+          <button
+            type="button"
+            onclick={() => {
+              menuOpen = false;
+              studio.modal = 'db';
+            }}
+            class="w-full px-2 py-1.5 rounded-md flex items-center gap-2 text-left cursor-pointer hover:opacity-85"
+            style="color: var(--text);"
+          >
+            <Icon name="plus" size={13} />
+            <span>Open or Create Database...</span>
+          </button>
+
+          <button
+            type="button"
+            onclick={() => studio.toggleTheme()}
+            class="w-full px-2 py-1.5 rounded-md flex items-center justify-between text-left cursor-pointer hover:opacity-85"
+            style="color: var(--text);"
+          >
+            <span class="flex items-center gap-2">
+              <Icon name={studio.theme === 'dark' ? 'sun' : 'moon'} size={13} />
+              <span>Theme</span>
+            </span>
+            <span class="text-[11px] capitalize" style="color: var(--muted);">{studio.theme}</span>
+          </button>
+        </div>
       </div>
     {/if}
 
