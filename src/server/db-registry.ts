@@ -124,7 +124,6 @@ function assertContainedInCwd(cwdReal: string, targetPath: string, message: stri
     try {
       realTarget = fs.realpathSync(targetPath);
     } catch {
-      // Dangling symlink or unresolvable link target
       throw new ForbiddenError(message, 'PATH_OUTSIDE_CWD');
     }
     if (!isPathInside(cwdReal, realTarget)) {
@@ -132,7 +131,6 @@ function assertContainedInCwd(cwdReal: string, targetPath: string, message: stri
     }
   }
 
-  // Walk up to nearest existing ancestor so symlinked/escaped ancestors return 403
   let current = path.dirname(targetPath);
   while (true) {
     if (fs.existsSync(current)) {
@@ -260,7 +258,6 @@ export class DatabaseManager {
           validateSqliteFile(p);
           this.registerPath(p);
         } catch {
-          // Ignore non-SQLite or unreadable files found during auto-discovery
         }
       }
       if (this.registeredPaths.length > 0) {
@@ -378,7 +375,6 @@ export class DatabaseManager {
       try {
         db.close();
       } catch {
-        // Ignore close errors during shutdown
       }
     }
     this.connections.clear();
@@ -400,7 +396,6 @@ export class DatabaseManager {
           return candidate;
         }
       } catch {
-        // Ignore unresolvable candidate
       }
     }
     return null;

@@ -4,9 +4,6 @@ export interface CsvPreviewResult {
   totalRows: number;
 }
 
-/**
- * Parse RFC-4180 CSV text for client-side preview, extracting headers and up to `maxRows` data rows.
- */
 export function parseCsvPreview(text: string, maxRows = 50): CsvPreviewResult {
   if (!text || text.trim().length === 0) {
     return { headers: [], rows: [], totalRows: 0 };

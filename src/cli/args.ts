@@ -15,9 +15,6 @@ export interface CliOptions {
   version: boolean;
 }
 
-/**
- * Parse and validate command-line arguments for `sqlite-studio`.
- */
 export function parseCliArgs(argv: string[]): CliOptions {
   const { values, positionals } = parseArgs({
     args: argv,
@@ -81,9 +78,6 @@ export function parseCliArgs(argv: string[]): CliOptions {
   };
 }
 
-/**
- * Format CLI usage and flag documentation.
- */
 export function formatHelp(): string {
   return [
     'Usage: sqlite-studio [path] [options]',

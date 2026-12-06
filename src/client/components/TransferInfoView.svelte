@@ -16,7 +16,6 @@
     onClose?: () => void;
   } = $props();
 
-  // Import state
   let importFormat = $state<'csv' | 'json'>('csv');
   let importContent = $state('');
   let targetMode = $state<'existing' | 'new'>('existing');
@@ -29,7 +28,6 @@
   let importError = $state<string | null>(null);
   let importResult = $state<{ inserted: number; table: string } | null>(null);
 
-  // Info / Maintenance state
   let diagnostics = $state<DbDiagnostics | null>(null);
   let infoLoading = $state(false);
   let infoError = $state<string | null>(null);
@@ -109,7 +107,6 @@
       .map((c) => c.name),
   );
 
-  // Sync default identity mappings when preview headers change
   $effect(() => {
     const headers = preview.headers;
     untrack(() => {
@@ -498,7 +495,6 @@
 {:else}
   <div class="flex-1 overflow-y-auto p-5 text-xs">
     <div class="max-w-4xl space-y-8">
-    <!-- Info & Maintenance View -->
     <section class="rounded-lg border p-4 space-y-4" style="background: var(--surface); border-color: var(--border);">
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-2">

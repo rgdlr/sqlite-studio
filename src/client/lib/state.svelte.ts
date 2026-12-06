@@ -40,7 +40,6 @@ function applyTheme(mode: ThemeMode): void {
   try {
     window.localStorage.setItem(THEME_STORAGE_KEY, mode);
   } catch {
-    // Ignore storage errors in restricted contexts
   }
 }
 
@@ -166,7 +165,6 @@ class StudioState {
       this.pendingFilters = null;
       await this.loadSchema();
       if (this.activeTab === 'info' && this.meta.activePath) {
-        // Keep info tab if user is inspecting diagnostics
       } else {
         this.activeTab = 'data';
       }

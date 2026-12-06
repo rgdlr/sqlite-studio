@@ -26,10 +26,6 @@ export interface StudioInstance {
   close: () => Promise<void>;
 }
 
-/**
- * Verify that the Node.js runtime meets the minimum `>=22.13.0` requirement
- * before any module imports `node:sqlite`.
- */
 export function checkNodeVersion(versionStr: string): NodeVersionCheck {
   const cleaned = versionStr.trim().replace(/^v/i, '');
   const parts = cleaned.split('.');
@@ -133,11 +129,9 @@ function openBrowser(url: string): void {
       windowsHide: process.platform === 'win32',
     });
     child.on('error', () => {
-      // Ignore browser launch failures so the server remains usable via printed URL
     });
     child.unref();
   } catch {
-    // Ignore synchronous spawn errors
   }
 }
 
@@ -158,9 +152,6 @@ function listenOnPort(server: http.Server, port: number, host: string): Promise<
   });
 }
 
-/**
- * Start the SQLite Studio server programmatically or from CLI arguments.
- */
 export async function startStudio(
   argv: string[] = [],
   opts?: StartStudioOptions,

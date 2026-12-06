@@ -181,10 +181,6 @@ function readQuoted(sql: string, start: number, quote: string): number {
   return i;
 }
 
-/**
- * Tokenize SQL text into exact non-overlapping spans preserving every character
- * so a transparent textarea overlay aligns 1:1 with the highlighted layer.
- */
 export function tokenizeSql(sql: string): SqlToken[] {
   const tokens: SqlToken[] = [];
   let i = 0;
@@ -291,7 +287,6 @@ export function tokenizeSql(sql: string): SqlToken[] {
   return tokens;
 }
 
-/** Map a SQL token type to an inline CSS color style string. */
 export function sqlTokenStyle(type: SqlTokenType): string {
   switch (type) {
     case 'keyword':

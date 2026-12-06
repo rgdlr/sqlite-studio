@@ -48,7 +48,6 @@
         }
       }
     } catch {
-      // Ignore corrupt storage
     }
     const first: QueryTab = {
       id: 'tab-1',
@@ -68,7 +67,6 @@
         if (Array.isArray(parsed)) return parsed;
       }
     } catch {
-      // Ignore corrupt storage
     }
     return [];
   }
@@ -91,7 +89,6 @@
   let textareaEl = $state<HTMLTextAreaElement | null>(null);
   let preEl = $state<HTMLPreElement | null>(null);
 
-  // Autocomplete
   let acOpen = $state(false);
   let acItems = $state<AcItem[]>([]);
   let acIdx = $state(0);
@@ -119,7 +116,6 @@
     try {
       window.localStorage.setItem(TABS_KEY, JSON.stringify({ tabs, activeId: activeTabId }));
     } catch {
-      // Ignore storage quota errors
     }
   });
 
@@ -127,7 +123,6 @@
     try {
       window.localStorage.setItem(HISTORY_KEY, JSON.stringify(history.slice(0, 100)));
     } catch {
-      // Ignore storage quota errors
     }
   });
 
@@ -381,7 +376,6 @@
 
 <div class="flex-1 flex min-h-0 overflow-hidden text-xs">
   <div class="flex-1 flex flex-col min-w-0 min-h-0">
-    <!-- Console Tab Strip & Actions -->
     <div class="px-3 py-1.5 border-b flex flex-wrap items-center justify-between gap-2" style="background: var(--surface); border-color: var(--border);">
       <div class="flex items-center gap-1 overflow-x-auto">
         {#each tabs as tab (tab.id)}
@@ -449,7 +443,6 @@
       </div>
     </div>
 
-    <!-- Schema Chips -->
     {#if studio.schema && (studio.schema.tables.length > 0 || studio.schema.views.length > 0)}
       <div class="px-3 py-1.5 border-b flex flex-col gap-1" style="background: var(--bg); border-color: var(--border);">
         <div class="flex items-center gap-1.5 overflow-x-auto">
@@ -503,7 +496,6 @@
       </div>
     {/if}
 
-    <!-- Layered Syntax-Highlighted Editor -->
     <div class="relative h-48 shrink-0 border-b" style="background: var(--bg); border-color: var(--border);">
       <pre
         bind:this={preEl}
@@ -551,7 +543,6 @@
       {/if}
     </div>
 
-    <!-- Results Area -->
     <div class="flex-1 flex flex-col min-h-0 overflow-hidden">
       {#if runError}
         <div class="m-3 p-3 rounded-lg border font-mono-code" style="background: var(--danger-soft); border-color: var(--danger); color: var(--danger);">
@@ -661,7 +652,6 @@
     </div>
   </div>
 
-  <!-- Query History Drawer -->
   {#if showHistory}
     <aside class="w-72 shrink-0 border-l flex flex-col min-h-0" style="background: var(--surface); border-color: var(--border);">
       <div class="p-2.5 border-b space-y-2" style="border-color: var(--border);">

@@ -149,7 +149,6 @@
       <Sidebar open={sidebarOpen} onClose={() => (sidebarOpen = false)} />
 
       <main class="flex-1 flex flex-col min-w-0 min-h-0">
-        <!-- Workspace Header -->
         <div
           class="h-11 px-3 border-b flex items-center justify-between gap-2 shrink-0"
           style="background: var(--surface); border-color: var(--border);"
@@ -203,7 +202,6 @@
           {/if}
         </div>
 
-        <!-- Active View -->
         {#if studio.activeTab === 'data'}
           {#if studio.activeTable}
             <DataView />

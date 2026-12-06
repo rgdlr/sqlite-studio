@@ -77,7 +77,6 @@ function resolveRowIdInfo(
         );
         return { mode: 'rowid', rowidExpr: candidate, pkColumns };
       } catch {
-        // Candidate rowid alias is not selectable on this table
       }
     }
   }
@@ -308,7 +307,6 @@ function withTransaction<T>(db: DatabaseSync, fn: () => T): T {
       try {
         db.exec('ROLLBACK;');
       } catch {
-        // Ignore rollback failure while propagating original error
       }
     }
     throw err;
@@ -379,9 +377,6 @@ function extractEffectiveStatementKeyword(sql: string): string {
   return keywords[0] ?? '';
 }
 
-/**
- * Query a table or view with pagination, sorting, quick search, and structured filters.
- */
 export function queryRows(
   db: DatabaseSync,
   tableName: string,
@@ -482,9 +477,6 @@ export function queryRows(
   };
 }
 
-/**
- * Insert a single row into a table and return its canonical row key.
- */
 export function insertRow(
   db: DatabaseSync,
   tableName: string,
@@ -553,9 +545,6 @@ export function insertRow(
   return { rowKey };
 }
 
-/**
- * Update specific columns of a single row identified by its row key.
- */
 export function updateRow(
   db: DatabaseSync,
   tableName: string,
@@ -601,9 +590,6 @@ export function updateRow(
   }
 }
 
-/**
- * Delete one or more rows identified by exact row keys inside a transaction.
- */
 export function deleteRows(
   db: DatabaseSync,
   tableName: string,
@@ -639,9 +625,6 @@ export function deleteRows(
   });
 }
 
-/**
- * Read raw bytes for a BLOB cell identified by table, column, and row key.
- */
 export function readBlobCell(
   db: DatabaseSync,
   tableName: string,
@@ -706,9 +689,6 @@ function pickPreviewColumns(
   return candidates.slice(0, 1);
 }
 
-/**
- * Look up candidate parent rows for a foreign-key column, returning parent values and preview labels.
- */
 export function lookupFkRows(
   db: DatabaseSync,
   tableName: string,
@@ -799,9 +779,6 @@ export function lookupFkRows(
   });
 }
 
-/**
- * Execute one or more SQL statements and return per-statement results with precision-safe values.
- */
 export function executeSql(
   db: DatabaseSync,
   sql: string,

@@ -46,22 +46,18 @@
   let loading = $state(false);
   let loadError = $state<string | null>(null);
 
-  // Filter builder UI
   let showFilterForm = $state(false);
   let newFilterCol = $state('');
   let newFilterOp = $state<FilterOperator>('=');
   let newFilterVal = $state('');
 
-  // Export dropdown
   let exportMenuOpen = $state(false);
   let importDrawerOpen = $state(false);
 
-  // Selection for bulk delete
   let selectedIndices = $state<number[]>([]);
   let confirmDeleteOpen = $state(false);
   let deleting = $state(false);
 
-  // Inline editing
   let editingCell = $state<{
     rowIdx: number;
     colName: string;
@@ -72,12 +68,10 @@
   let savingCell = $state(false);
   let editInputEl = $state<HTMLInputElement | null>(null);
 
-  // FK lookup helper (shared by inline edit & Add Row)
   let fkOptions = $state<Array<{ value: CellValue; label: string }>>([]);
   let fkLookupLoading = $state(false);
   let fkLookupTarget = $state<string | null>(null);
 
-  // JSON / long-text inspector modal
   let inspectCell = $state<{
     rowIdx: number;
     col: ColumnInfo;
@@ -87,7 +81,6 @@
     original: CellValue;
   } | null>(null);
 
-  // Add Row modal
   type AddFieldState = {
     mode: 'default' | 'null' | 'value';
     text: string;
@@ -562,7 +555,6 @@
 </script>
 
 <div class="flex-1 flex flex-col min-h-0">
-  <!-- Toolbar -->
   <div
     class="px-3 py-2 border-b flex flex-wrap items-center justify-between gap-2"
     style="background: var(--surface); border-color: var(--border);"
@@ -704,7 +696,6 @@
     </div>
   </div>
 
-  <!-- Filter Builder Bar -->
   {#if showFilterForm && rowsPage}
     <form
       onsubmit={addFilter}
@@ -759,7 +750,6 @@
     </form>
   {/if}
 
-  <!-- Error banner -->
   {#if loadError}
     <div
       class="px-3 py-2 border-b text-xs flex items-center gap-2"
@@ -770,7 +760,6 @@
     </div>
   {/if}
 
-  <!-- Data Grid -->
   <div class="flex-1 overflow-auto min-h-0">
     {#if rowsPage}
       <table class="w-full border-collapse text-xs">
@@ -1112,7 +1101,6 @@
     {/if}
   </div>
 
-  <!-- Pagination Footer -->
   <div
     class="px-3 py-2 border-t flex flex-wrap items-center justify-between gap-2 text-xs"
     style="background: var(--surface); border-color: var(--border); color: var(--muted);"
@@ -1185,7 +1173,6 @@
   </div>
 </div>
 
-<!-- Add Row Slide-over Drawer -->
 {#if addModalOpen}
   <div
     class="st-drawer-backdrop"
@@ -1384,7 +1371,6 @@
   </div>
 {/if}
 
-<!-- JSON / Long-Text Inspector Modal -->
 {#if inspectCell}
   <div
     class="st-backdrop"
@@ -1472,7 +1458,6 @@
   </div>
 {/if}
 
-<!-- Bulk Delete Confirmation Modal -->
 {#if confirmDeleteOpen}
   <div class="st-backdrop">
     <div class="st-modal max-w-sm">

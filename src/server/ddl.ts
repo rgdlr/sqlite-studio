@@ -95,10 +95,6 @@ function toDdlHttpError(err: unknown): HttpError {
   return new HttpError(400, 'DDL_ERROR', message);
 }
 
-/**
- * Return true if `expr` is enclosed in a single outer pair of balanced parentheses,
- * ignoring parentheses inside single- or double-quoted SQLite tokens.
- */
 function hasOuterParens(expr: string): boolean {
   if (!expr.startsWith('(') || !expr.endsWith(')')) {
     return false;
@@ -365,9 +361,6 @@ function buildCreateTableSql(opts: CreateTableSqlOptions): string {
   return `CREATE TABLE ${quoteIdent(tableName)} (\n  ${definitions.join(',\n  ')}\n)${suffix};`;
 }
 
-/**
- * Create a new table, or preview the generated `CREATE TABLE` DDL without mutating the database.
- */
 export function createTable(
   db: DatabaseSync,
   input: TableCreateInput,
@@ -490,10 +483,6 @@ function tokenizeSql(sql: string): SqlToken[] {
   return tokens;
 }
 
-/**
- * Check whether an identifier appears as a standalone token in a SQL snippet
- * (outside quoted literals and comments).
- */
 function sqlMentionsIdentifier(sql: string, ident: string): boolean {
   const targetLower = ident.toLowerCase();
   return tokenizeSql(sql).some(
@@ -503,10 +492,6 @@ function sqlMentionsIdentifier(sql: string, ident: string): boolean {
   );
 }
 
-/**
- * Rewrite table and column references in a `CREATE INDEX` statement when
- * the owning table or its columns were renamed during a rebuild.
- */
 function rewriteIndexSql(
   sql: string,
   oldTable: string,
@@ -544,10 +529,6 @@ function rewriteIndexSql(
     .join('');
 }
 
-/**
- * Rewrite `ON <table>`, `UPDATE OF <col>`, and `OLD.<col>` / `NEW.<col>` references
- * in a `CREATE TRIGGER` statement when the table or columns were renamed during a rebuild.
- */
 function rewriteTriggerSql(
   sql: string,
   oldTable: string,
@@ -677,9 +658,6 @@ function extractCheckClausesFromTokens(tokens: SqlToken[]): string[] {
   return checks;
 }
 
-/**
- * Parse top-level column items and `CHECK` constraints from an existing `CREATE TABLE` DDL.
- */
 function parseCreateTableClauses(sql: string | null): ParsedCreateTableClauses {
   const rawColumnDefs = new Map<string, string>();
   const columnChecks = new Map<string, string[]>();
@@ -820,7 +798,6 @@ function buildDraftFromSchema(
   const rawColumnDefs = new Map<string, string>();
   const pkOrder = new Map<string, number>();
 
-  // Group FKs by id so single-column FKs attach to ColumnDraft and composite FKs stay table-level
   const fkGroups = new Map<number, typeof schema.foreignKeys>();
   for (const fk of schema.foreignKeys) {
     const group = fkGroups.get(fk.id);
@@ -1033,7 +1010,6 @@ function executeSafeRebuild(
     rawColumnDefs: opts.rawColumnDefs,
   });
 
-  // Map surviving normal (non-generated) columns for INSERT INTO ... SELECT ...
   const existingColsByLower = new Map<string, string>();
   for (const col of schema.columns) {
     if (col.hidden === 0) {
@@ -1073,7 +1049,6 @@ function executeSafeRebuild(
   const dropOldSql = `DROP TABLE ${quoteIdent(schema.name)};`;
   const renameTempSql = `ALTER TABLE ${quoteIdent(tempName)} RENAME TO ${quoteIdent(targetName)};`;
 
-  // Preserve explicit user indexes whose columns still exist in the rebuilt table
   const indexSqls: string[] = [];
   for (const idx of schema.indexes) {
     if (idx.sql === null) continue;
@@ -1091,7 +1066,6 @@ function executeSafeRebuild(
     indexSqls.push(`${rewritten};`);
   }
 
-  // Preserve triggers defined on the rebuilt table
   const triggerSqls: string[] = [];
   for (const trig of schema.triggers) {
     if (trig.sql === null) continue;
@@ -1123,7 +1097,6 @@ function executeSafeRebuild(
 
   let inTransaction = false;
   try {
-    // SQLite ignores changes to foreign_keys inside an active transaction
     db.exec('PRAGMA foreign_keys = OFF;');
     db.exec('BEGIN IMMEDIATE;');
     inTransaction = true;
@@ -1158,7 +1131,6 @@ function executeSafeRebuild(
       try {
         db.exec('ROLLBACK;');
       } catch {
-        // Ignore if transaction was already rolled back by SQLite
       }
     }
     throw toDdlHttpError(err);
@@ -1166,7 +1138,6 @@ function executeSafeRebuild(
     try {
       db.exec('PRAGMA foreign_keys = ON;');
     } catch {
-      // Ignore if database connection is closed
     }
   }
 
@@ -1195,7 +1166,6 @@ function canUseNativeDropColumn(schema: TableSchema, columnName: string): boolea
   if (schema.triggers.some((trig) => trig.sql !== null && sqlMentionsIdentifier(trig.sql, col.name))) {
     return false;
   }
-  // Check constraints or generated columns in CREATE TABLE SQL also block native DROP COLUMN
   if (schema.columns.some((c) => c.hidden === 2 || c.hidden === 3)) {
     return false;
   }
@@ -1215,10 +1185,6 @@ function canUseNativeAddColumn(col: ColumnDraft): boolean {
   return true;
 }
 
-/**
- * Alter an existing table using native `ALTER TABLE` when possible, or the 12-step safe
- * table rebuild when structural constraints require it.
- */
 export function alterTable(
   db: DatabaseSync,
   tableName: string,
@@ -1400,9 +1366,6 @@ export function alterTable(
   }
 }
 
-/**
- * Drop an existing table or view by name.
- */
 export function dropObject(
   db: DatabaseSync,
   type: 'table' | 'view',
@@ -1437,9 +1400,6 @@ export function dropObject(
   return { sql };
 }
 
-/**
- * Create a new index (optionally UNIQUE and/or partial with a WHERE clause).
- */
 export function createIndex(
   db: DatabaseSync,
   input: { name: string; table: string; columns: string[]; unique?: boolean; where?: string },
@@ -1466,9 +1426,6 @@ export function createIndex(
   return { sql };
 }
 
-/**
- * Drop a user-created index by name.
- */
 export function dropIndex(db: DatabaseSync, name: string): { sql: string } {
   const indexName = assertNonEmptyString(name, 'Index name');
   if (indexName.startsWith('sqlite_autoindex_')) {
@@ -1491,9 +1448,6 @@ export function dropIndex(db: DatabaseSync, name: string): { sql: string } {
   return { sql };
 }
 
-/**
- * Create (or transactionally replace) a SQLite view from a SELECT statement.
- */
 export function createView(
   db: DatabaseSync,
   input: { name: string; selectSql: string; replace?: boolean },
@@ -1535,7 +1489,6 @@ export function createView(
       try {
         db.exec('ROLLBACK;');
       } catch {
-        // Ignore rollback failure
       }
     }
     throw toDdlHttpError(err);

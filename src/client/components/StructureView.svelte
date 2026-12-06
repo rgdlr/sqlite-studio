@@ -11,7 +11,6 @@
   let table = $derived(studio.activeTableSchema);
   let view = $derived(studio.activeViewSchema);
 
-  // Rename table inline form
   let renamingTable = $state(false);
   let newTableName = $state('');
 
@@ -33,11 +32,9 @@
     };
   }
 
-  // Add Column form
   let addColOpen = $state(false);
   let addCol = $state(defaultAddCol());
 
-  // Edit Column form
   let editColTarget = $state<string | null>(null);
   let editCol = $state({
     name: '',
@@ -54,7 +51,6 @@
     fkOnDelete: 'NO ACTION',
   });
 
-  // Create Index form
   let addIdxOpen = $state(false);
   let idxName = $state('');
   let idxCols = $state<string[]>([]);
@@ -64,7 +60,6 @@
   let actionErr = $state<string | null>(null);
 
   $effect(() => {
-    // Reset inline editors when switching selected object
     void studio.activeTable;
     renamingTable = false;
     addColOpen = false;
@@ -457,7 +452,6 @@
       </section>
     {/if}
   {:else if table}
-    <!-- Table Header -->
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div class="flex flex-wrap items-center gap-2">
         <Icon name="table" size={16} />
@@ -520,7 +514,6 @@
       </div>
     {/if}
 
-    <!-- Columns Panel -->
     <section class="rounded-lg border overflow-hidden" style="background: var(--surface); border-color: var(--border);">
       <div class="px-3 py-2 border-b flex items-center justify-between" style="border-color: var(--border); background: var(--surface-2);">
         <span class="font-semibold">Columns ({table.columns.length})</span>
@@ -919,7 +912,6 @@
       </div>
     </section>
 
-    <!-- Indexes Panel -->
     <section class="rounded-lg border overflow-hidden" style="background: var(--surface); border-color: var(--border);">
       <div class="px-3 py-2 border-b flex items-center justify-between" style="border-color: var(--border); background: var(--surface-2);">
         <span class="font-semibold">Indexes ({table.indexes.length})</span>
@@ -1034,7 +1026,6 @@
       {/if}
     </section>
 
-    <!-- Foreign Keys Panel -->
     <section class="rounded-lg border overflow-hidden" style="background: var(--surface); border-color: var(--border);">
       <div class="px-3 py-2 border-b font-semibold" style="border-color: var(--border); background: var(--surface-2);">
         Foreign Keys ({table.foreignKeys.length})
@@ -1074,7 +1065,6 @@
       {/if}
     </section>
 
-    <!-- Raw DDL Viewer -->
     {#if table.sql}
       {@const ddlText = fullTableDdl(table)}
       <section class="rounded-lg border overflow-hidden" style="background: var(--surface); border-color: var(--border);">

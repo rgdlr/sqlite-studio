@@ -68,11 +68,6 @@ function toImportHttpError(err: unknown): HttpError {
   return new HttpError(400, 'IMPORT_ERROR', message);
 }
 
-/**
- * Parse RFC 4180 CSV text using a streaming state machine.
- * Strips an optional leading UTF-8 BOM and supports CRLF, LF, quoted fields,
- * doubled quotes, and embedded newlines inside quoted fields.
- */
 export function parseCsv(text: string): CsvParseResult {
   if (typeof text !== 'string') {
     throw new HttpError(400, 'INVALID_CSV', 'CSV content must be a string');
@@ -229,10 +224,6 @@ function formatCsvCell(value: CellValue | undefined): string {
   return escapeCsvField(String(value));
 }
 
-/**
- * Format columns and serialized `CellValue` rows as RFC 4180 CSV with CRLF line endings.
- * `NULL` values are formatted as empty fields.
- */
 export function formatCsv(
   columns: string[],
   rows: Array<Record<string, CellValue>>,
@@ -248,9 +239,6 @@ export function formatCsv(
   return lines.join('\r\n');
 }
 
-/**
- * Export an in-memory query result (`columns` + `rows`) as CSV or JSON.
- */
 export function exportQueryResult(
   columns: string[],
   rows: Array<Record<string, CellValue>>,
@@ -361,12 +349,6 @@ function selectRawRows(
   return stmt.all() as Array<Record<string, unknown>>;
 }
 
-/**
- * Export a table or view in `'csv'`, `'json'`, or `'sql'` format.
- * SQL exports emit complete `X'...'` hex BLOB literals, exact bigints,
- * exclude generated columns (`hidden !== 0`) from `INSERT INTO` lists,
- * and include user-created indexes and triggers.
- */
 export function exportTable(
   db: DatabaseSync,
   tableName: string,
@@ -404,7 +386,6 @@ export function exportTable(
     };
   }
 
-  // SQL export
   if (target.type === 'view') {
     if (!target.sql) {
       throw new HttpError(
@@ -651,7 +632,6 @@ function withImmediateTransaction<T>(db: DatabaseSync, fn: () => T): T {
       try {
         db.exec('ROLLBACK;');
       } catch {
-        // Ignore rollback failure while propagating original error
       }
     }
     throw toImportHttpError(err);
@@ -899,11 +879,6 @@ function importJsonRows(
   });
 }
 
-/**
- * Import CSV or JSON rows into an existing table or a newly inferred table
- * inside a `BEGIN IMMEDIATE ... COMMIT` transaction (rolling back on any error).
- * Excludes generated/hidden columns (`hidden !== 0`) from `INSERT INTO` lists.
- */
 export function importData(
   db: DatabaseSync,
   opts: ImportDataOptions,

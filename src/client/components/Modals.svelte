@@ -46,7 +46,6 @@
     };
   }
 
-  // Create Table state
   let tableName = $state('');
   let strict = $state(false);
   let withoutRowid = $state(false);
@@ -73,20 +72,17 @@
   let createErr = $state<string | null>(null);
   let creatingTable = $state(false);
 
-  // Create View state
   let viewName = $state('');
   let viewSelectSql = $state('SELECT ');
   let viewReplace = $state(false);
   let viewErr = $state<string | null>(null);
   let creatingView = $state(false);
 
-  // Open/Create DB modal state
   let dbAction = $state<'open' | 'create'>('open');
   let dbPath = $state('');
   let dbErr = $state<string | null>(null);
   let dbSubmitting = $state(false);
 
-  // Confirm modal state
   let confirmBusy = $state(false);
   let confirmErr = $state<string | null>(null);
 
@@ -166,13 +162,6 @@
     } catch (err) {
       createPreviewSql = null;
       createErr = err instanceof Error ? err.message : 'Preview failed';
-    }
-  }
-
-  async function toggleCreatePreview() {
-    showCreatePreview = !showCreatePreview;
-    if (showCreatePreview) {
-      await refreshCreatePreview();
     }
   }
 

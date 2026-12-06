@@ -56,7 +56,6 @@ export function formatJsonPretty(raw: string): string | null {
   }
 }
 
-/** Format a single structured RowFilter into a compact human-readable chip label. */
 export function formatFilterSummary(filter: RowFilter): string {
   if (filter.op === 'IS NULL' || filter.op === 'IS NOT NULL') {
     return `${filter.column} ${filter.op}`;
@@ -88,7 +87,6 @@ export interface CellDisplay {
   kind: CellDisplayKind;
 }
 
-/** Format a CellValue for grid display with type-aware badges and truncated previews. */
 export function formatCellDisplay(value: CellValue, maxChars = 120): CellDisplay {
   if (value === null) {
     return { text: 'NULL', fullText: 'NULL', kind: 'null' };
@@ -115,7 +113,6 @@ export function formatCellDisplay(value: CellValue, maxChars = 120): CellDisplay
   return { text: truncated, fullText: value, kind };
 }
 
-/** Convert a CellValue to its initial editable string representation. */
 export function cellValueToEditString(value: CellValue): string {
   if (value === null) return '';
   if (isBigIntValue(value)) return value.value;
@@ -123,11 +120,6 @@ export function cellValueToEditString(value: CellValue): string {
   return String(value);
 }
 
-/**
- * Convert an inline cell or row-form input into a JSON-safe CellValue.
- * Preserves the distinction between SQL NULL (`isNull`), empty string `""`,
- * literal string `"NULL"`, and precision-safe `bigint` envelopes.
- */
 export function parseCellEditInput(
   rawText: string,
   isNull: boolean,
@@ -179,7 +171,6 @@ export function parseCellEditInput(
   return rawText;
 }
 
-/** Convert a CellValue to a scalar string suitable for FK jump filters. */
 export function cellValueToFilterString(value: CellValue): string {
   if (value === null) return '';
   if (isBigIntValue(value)) return value.value;

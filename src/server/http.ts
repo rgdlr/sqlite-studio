@@ -754,10 +754,6 @@ async function handleApiRequest(
   throw new HttpError(404, 'NOT_FOUND', `API endpoint not found: ${method} ${pathname}`);
 }
 
-/**
- * Create the SQLite Studio HTTP server with static asset serving,
- * Host/Origin CSRF protection, `--readonly` enforcement, body size caps, and REST routing.
- */
 export function createStudioServer(opts: StudioServerOptions): http.Server {
   const server = http.createServer((req, res) => {
     void (async () => {

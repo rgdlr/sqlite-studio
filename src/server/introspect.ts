@@ -51,10 +51,6 @@ function isWordContinue(ch: string): boolean {
   return isWordStart(ch) || (code >= 48 && code <= 57) || code === 36;
 }
 
-/**
- * Parse `WITHOUT ROWID` and `STRICT` table options from a `CREATE TABLE` statement,
- * ignoring quoted literals/identifiers, comments, and column definitions inside `(...)`.
- */
 function parseTableOptions(sql: string | null): {
   withoutRowid: boolean;
   strict: boolean;
@@ -72,7 +68,6 @@ function parseTableOptions(sql: string | null): {
   while (i < sql.length) {
     const ch = sql[i];
 
-    // Skip single-quoted, double-quoted, and backtick-quoted spans
     if (ch === "'" || ch === '"' || ch === '`') {
       const quote = ch;
       i++;
@@ -90,7 +85,6 @@ function parseTableOptions(sql: string | null): {
       continue;
     }
 
-    // Skip bracket-quoted identifiers
     if (ch === '[') {
       i++;
       while (i < sql.length && sql[i] !== ']') {
@@ -100,7 +94,6 @@ function parseTableOptions(sql: string | null): {
       continue;
     }
 
-    // Skip line comments
     if (ch === '-' && sql[i + 1] === '-') {
       i += 2;
       while (i < sql.length && sql[i] !== '\n') {
@@ -109,7 +102,6 @@ function parseTableOptions(sql: string | null): {
       continue;
     }
 
-    // Skip block comments
     if (ch === '/' && sql[i + 1] === '*') {
       i += 2;
       while (i < sql.length && !(sql[i] === '*' && sql[i + 1] === '/')) {
@@ -145,7 +137,6 @@ function parseTableOptions(sql: string | null): {
       if (parenDepth === 0) {
         if (!sawTopLevelClosingParen) {
           if (word === 'AS') {
-            // `CREATE TABLE ... AS SELECT ...` cannot carry table options
             return { withoutRowid: false, strict: false };
           }
           if (headerTokens.length < 3) {
@@ -162,7 +153,6 @@ function parseTableOptions(sql: string | null): {
     i++;
   }
 
-  // Virtual tables do not use WITHOUT ROWID or STRICT table options
   if (headerTokens[0] === 'CREATE' && headerTokens[1] === 'VIRTUAL') {
     return { withoutRowid: false, strict: false };
   }
@@ -299,10 +289,6 @@ function buildTableSchema(
   };
 }
 
-/**
- * Introspect the full database schema (tables, views, triggers, indexes, FKs, and row counts).
- * Excludes internal `sqlite_*` tables/views unless `includeInternal` is true.
- */
 export function getSchemaSnapshot(
   db: DatabaseSync,
   includeInternal = false,
@@ -361,7 +347,6 @@ export function getSchemaSnapshot(
     try {
       columns = readColumns(db, row.name);
     } catch {
-      // Invalid views (e.g., referencing a dropped table) still appear with empty columns
       columns = [];
     }
     return {
@@ -375,9 +360,6 @@ export function getSchemaSnapshot(
   return { tables, views, triggers };
 }
 
-/**
- * Introspect a single table's full schema, throwing a 404 HttpError if the table does not exist.
- */
 export function getTableSchema(
   db: DatabaseSync,
   tableName: string,
@@ -450,9 +432,6 @@ function readPragmaValue(
   return row?.[pragmaName];
 }
 
-/**
- * Collect database file sizes and SQLite PRAGMA diagnostic metrics.
- */
 export function getDbDiagnostics(
   db: DatabaseSync,
   dbPath: string,
@@ -478,10 +457,6 @@ export function getDbDiagnostics(
   };
 }
 
-/**
- * Execute a database maintenance or diagnostic PRAGMA action.
- * Mutating actions are rejected with `ForbiddenError` when `readonly` is true.
- */
 export function runMaintenance(
   db: DatabaseSync,
   action: MaintenanceAction,

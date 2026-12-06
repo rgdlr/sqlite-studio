@@ -18,7 +18,6 @@ type LexerState =
   | 'line_comment'
   | 'block_comment';
 
-/** Quote a SQLite identifier safely using double quotes, rejecting NUL bytes. */
 export function quoteIdent(name: string): string {
   if (name.includes('\0')) {
     throw new Error('SQLite identifier cannot contain null bytes');
@@ -26,7 +25,6 @@ export function quoteIdent(name: string): string {
   return `"${name.replace(/"/g, '""')}"`;
 }
 
-/** Quote a SQLite string literal safely using single quotes. */
 export function quoteLiteral(value: string): string {
   return `'${value.replace(/'/g, "''")}'`;
 }
@@ -65,11 +63,6 @@ const QUOTE_CHAR_BY_STATE = {
   backtick: '`',
 } as const;
 
-/**
- * Split a SQL script into individual statements using a lexer state machine.
- * Preserves semicolons inside quotes, comments, and `CREATE TRIGGER ... BEGIN ... END` blocks,
- * and omits empty or comment-only trailing segments.
- */
 export function splitSqlStatements(sql: string): string[] {
   const statements: string[] = [];
   let start = 0;
@@ -243,7 +236,6 @@ function serializeBlob(bytes: Uint8Array): SerializedBlob {
   return blob;
 }
 
-/** Serialize a raw SQLite cell value into a JSON-safe `CellValue`, preserving large bigints and BLOBs. */
 export function serializeValue(raw: unknown): CellValue {
   if (raw === null || raw === undefined) {
     return null;
@@ -270,7 +262,6 @@ export function serializeValue(raw: unknown): CellValue {
   return String(raw);
 }
 
-/** Decode a JSON cell input (including serialized bigint/blob envelopes) into a SQLite parameter value. */
 export function decodeInputValue(
   input: unknown
 ): null | string | number | bigint | Uint8Array {
