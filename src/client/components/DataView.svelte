@@ -1169,20 +1169,15 @@
 
 <!-- Add Row Modal -->
 {#if addModalOpen}
-  <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-    <div
-      class="w-full max-w-xl max-h-[85vh] flex flex-col rounded-lg border shadow-2xl"
-      style="background: var(--surface); border-color: var(--border);"
-    >
-      <div
-        class="px-4 py-3 border-b flex items-center justify-between"
-        style="border-color: var(--border);"
-      >
+  <div class="st-backdrop">
+    <div class="st-modal max-w-xl max-h-[85vh]">
+      <div class="st-modal-head">
         <h3 class="text-sm font-semibold">Add Row to {studio.activeTable}</h3>
         <button
           type="button"
           onclick={() => (addModalOpen = false)}
           class="p-1 rounded opacity-70 hover:opacity-100 cursor-pointer"
+          aria-label="Close"
         >
           <Icon name="x" size={14} />
         </button>
@@ -1317,15 +1312,9 @@
 
 <!-- JSON / Long-Text Inspector Modal -->
 {#if inspectCell}
-  <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-    <div
-      class="w-full max-w-xl rounded-lg border shadow-2xl flex flex-col max-h-[85vh]"
-      style="background: var(--surface); border-color: var(--border);"
-    >
-      <div
-        class="px-4 py-3 border-b flex items-center justify-between"
-        style="border-color: var(--border);"
-      >
+  <div class="st-backdrop">
+    <div class="st-modal max-w-xl max-h-[85vh]">
+      <div class="st-modal-head">
         <span class="text-sm font-semibold">
           {inspectCell.col.name} ({inspectCell.col.type || 'ANY'})
         </span>
@@ -1401,22 +1390,36 @@
 
 <!-- Bulk Delete Confirmation Modal -->
 {#if confirmDeleteOpen}
-  <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-    <div
-      class="w-full max-w-sm rounded-lg border p-4 shadow-2xl space-y-3 text-xs"
-      style="background: var(--surface); border-color: var(--border);"
-    >
-      <h3 class="text-sm font-semibold">Confirm Deletion</h3>
-      <p style="color: var(--muted);">
-        Delete {selectedIndices.length} selected row{selectedIndices.length === 1 ? '' : 's'} from
-        <strong style="color: var(--text);">{studio.activeTable}</strong>? This cannot be undone.
-      </p>
-      <div class="flex justify-end gap-2">
+  <div class="st-backdrop">
+    <div class="st-modal max-w-sm">
+      <div class="st-modal-head">
+        <div class="flex items-center gap-2">
+          <span style="color: var(--danger);"><Icon name="warning" size={15} /></span>
+          <h3 class="text-sm font-semibold">Confirm Deletion</h3>
+        </div>
         <button
           type="button"
+          disabled={deleting}
           onclick={() => (confirmDeleteOpen = false)}
-          class="h-8 px-3 rounded border cursor-pointer"
-          style="background: var(--surface-2); border-color: var(--border);"
+          class="p-1 rounded opacity-70 hover:opacity-100 cursor-pointer"
+          aria-label="Close"
+        >
+          <Icon name="x" size={14} />
+        </button>
+      </div>
+      <div class="p-4 text-xs">
+        <p style="color: var(--muted);">
+          Delete {selectedIndices.length} selected row{selectedIndices.length === 1 ? '' : 's'} from
+          <strong style="color: var(--text);">{studio.activeTable}</strong>? This cannot be undone.
+        </p>
+      </div>
+      <div class="st-modal-foot text-xs">
+        <button
+          type="button"
+          disabled={deleting}
+          onclick={() => (confirmDeleteOpen = false)}
+          class="h-8 px-3 rounded-md border cursor-pointer"
+          style="background: var(--surface); border-color: var(--border);"
         >
           Cancel
         </button>
@@ -1424,7 +1427,7 @@
           type="button"
           disabled={deleting}
           onclick={() => void confirmBulkDelete()}
-          class="h-8 px-3 rounded font-medium cursor-pointer disabled:opacity-50"
+          class="h-8 px-3.5 rounded-md font-semibold cursor-pointer disabled:opacity-50"
           style="background: var(--danger); color: #fff;"
         >
           {deleting ? 'Deleting...' : 'Delete'}

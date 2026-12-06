@@ -264,13 +264,13 @@
 />
 
 {#if studio.modal === 'create-table'}
-  <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55">
-    <div
-      class="w-full max-w-4xl max-h-[90vh] flex flex-col rounded-xl border shadow-2xl overflow-hidden"
-      style="background: var(--surface); border-color: var(--border);"
-    >
-      <div class="px-4 py-3 border-b flex items-center justify-between" style="border-color: var(--border);">
-        <h2 class="text-sm font-semibold">Create Table</h2>
+  <div class="st-backdrop">
+    <div class="st-modal max-w-4xl max-h-[90vh]">
+      <div class="st-modal-head">
+        <div class="flex items-center gap-2">
+          <span style="color: var(--accent);"><Icon name="table" size={15} /></span>
+          <h2 class="text-sm font-semibold">Create Table</h2>
+        </div>
         <button type="button" onclick={() => (studio.modal = null)} class="p-1 rounded opacity-70 hover:opacity-100 cursor-pointer" aria-label="Close">
           <Icon name="x" size={15} />
         </button>
@@ -481,19 +481,19 @@
           {/if}
         </div>
 
-        <div class="px-4 py-3 border-t flex justify-end gap-2" style="border-color: var(--border);">
+        <div class="st-modal-foot text-xs">
           <button
             type="button"
             onclick={() => (studio.modal = null)}
-            class="h-8 px-3 rounded border text-xs cursor-pointer"
-            style="background: var(--surface-2); border-color: var(--border);"
+            class="h-8 px-3 rounded-md border cursor-pointer"
+            style="background: var(--surface); border-color: var(--border);"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={creatingTable || !tableName.trim()}
-            class="h-8 px-4 rounded text-xs font-semibold cursor-pointer disabled:opacity-50"
+            class="h-8 px-4 rounded-md font-semibold cursor-pointer disabled:opacity-50"
             style="background: var(--accent); color: var(--accent-fg);"
           >
             {creatingTable ? 'Creating...' : 'Create Table'}
@@ -511,13 +511,13 @@
 {/if}
 
 {#if studio.modal === 'create-view'}
-  <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55">
-    <div
-      class="w-full max-w-2xl rounded-xl border shadow-2xl overflow-hidden"
-      style="background: var(--surface); border-color: var(--border);"
-    >
-      <div class="px-4 py-3 border-b flex items-center justify-between" style="border-color: var(--border);">
-        <h2 class="text-sm font-semibold">Create View</h2>
+  <div class="st-backdrop">
+    <div class="st-modal max-w-2xl">
+      <div class="st-modal-head">
+        <div class="flex items-center gap-2">
+          <span style="color: var(--accent);"><Icon name="view" size={15} /></span>
+          <h2 class="text-sm font-semibold">Create View</h2>
+        </div>
         <button type="button" onclick={() => (studio.modal = null)} class="p-1 rounded opacity-70 hover:opacity-100 cursor-pointer" aria-label="Close">
           <Icon name="x" size={15} />
         </button>
@@ -582,28 +582,31 @@
 {/if}
 
 {#if studio.modal === 'db'}
-  <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55">
-    <div
-      class="w-full max-w-md rounded-xl border shadow-2xl overflow-hidden"
-      style="background: var(--surface); border-color: var(--border);"
-    >
-      <div class="px-4 py-3 border-b flex items-center justify-between" style="border-color: var(--border);">
-        <h2 class="text-sm font-semibold">Open or Create Database</h2>
+  <div class="st-backdrop">
+    <div class="st-modal max-w-md">
+      <div class="st-modal-head">
+        <div class="flex items-center gap-2">
+          <span style="color: var(--accent);"><Icon name="database" size={15} /></span>
+          <h2 class="text-sm font-semibold">Open or Create Database</h2>
+        </div>
         <button type="button" onclick={() => (studio.modal = null)} class="p-1 rounded opacity-70 hover:opacity-100 cursor-pointer" aria-label="Close">
           <Icon name="x" size={15} />
         </button>
       </div>
 
       <form onsubmit={handleDbSubmit} class="p-4 space-y-3 text-xs">
-        <div class="flex gap-1.5">
+        <div
+          class="grid grid-cols-2 p-0.5 rounded-md border"
+          style="background: var(--surface-2); border-color: var(--border);"
+        >
           <button
             type="button"
             disabled={studio.isReadonly}
             onclick={() => (dbAction = 'open')}
-            class="flex-1 py-1.5 rounded border font-medium cursor-pointer disabled:opacity-40"
+            class="h-7 rounded font-medium cursor-pointer disabled:opacity-40"
             style={dbAction === 'open'
-              ? 'background: var(--accent-soft); border-color: var(--accent); color: var(--accent);'
-              : 'background: var(--surface-2); border-color: var(--border); color: var(--muted);'}
+              ? 'background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,0.12);'
+              : 'color: var(--muted);'}
           >
             Open Existing
           </button>
@@ -611,10 +614,10 @@
             type="button"
             disabled={studio.isReadonly}
             onclick={() => (dbAction = 'create')}
-            class="flex-1 py-1.5 rounded border font-medium cursor-pointer disabled:opacity-40"
+            class="h-7 rounded font-medium cursor-pointer disabled:opacity-40"
             style={dbAction === 'create'
-              ? 'background: var(--accent-soft); border-color: var(--accent); color: var(--accent);'
-              : 'background: var(--surface-2); border-color: var(--border); color: var(--muted);'}
+              ? 'background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,0.12);'
+              : 'color: var(--muted);'}
           >
             Create New
           </button>
@@ -678,12 +681,9 @@
 {/if}
 
 {#if studio.confirm}
-  <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55">
-    <div
-      class="w-full max-w-xl rounded-xl border shadow-2xl overflow-hidden"
-      style="background: var(--surface); border-color: var(--border);"
-    >
-      <div class="px-4 py-3 border-b flex items-center justify-between" style="border-color: var(--border);">
+  <div class="st-backdrop">
+    <div class="st-modal max-w-xl">
+      <div class="st-modal-head">
         <div class="flex items-center gap-2">
           {#if studio.confirm.danger}
             <span style="color: var(--danger);"><Icon name="warning" size={16} /></span>
@@ -706,7 +706,7 @@
 
         {#if studio.confirm.rebuilt}
           <div
-            class="px-3 py-2 rounded border text-[11px] flex items-center gap-2"
+            class="px-3 py-2 rounded-md border text-[11px] flex items-center gap-2"
             style="background: var(--accent-soft); border-color: var(--accent); color: var(--accent);"
           >
             <Icon name="info" size={14} />
@@ -729,29 +729,29 @@
         {#if confirmErr}
           <p class="font-medium" style="color: var(--danger);">{confirmErr}</p>
         {/if}
+      </div>
 
-        <div class="flex justify-end gap-2 pt-1">
-          <button
-            type="button"
-            disabled={confirmBusy}
-            onclick={() => studio.closeConfirm()}
-            class="h-8 px-3 rounded border cursor-pointer"
-            style="background: var(--surface-2); border-color: var(--border);"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            disabled={confirmBusy}
-            onclick={runConfirm}
-            class="h-8 px-4 rounded font-semibold cursor-pointer disabled:opacity-50"
-            style={studio.confirm.danger
-              ? 'background: var(--danger); color: #fff;'
-              : 'background: var(--accent); color: var(--accent-fg);'}
-          >
-            {confirmBusy ? 'Executing...' : (studio.confirm.confirmLabel ?? 'Execute')}
-          </button>
-        </div>
+      <div class="st-modal-foot text-xs">
+        <button
+          type="button"
+          disabled={confirmBusy}
+          onclick={() => studio.closeConfirm()}
+          class="h-8 px-3 rounded-md border cursor-pointer"
+          style="background: var(--surface); border-color: var(--border);"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          disabled={confirmBusy}
+          onclick={runConfirm}
+          class="h-8 px-4 rounded-md font-semibold cursor-pointer disabled:opacity-50"
+          style={studio.confirm.danger
+            ? 'background: var(--danger); color: #fff;'
+            : 'background: var(--accent); color: var(--accent-fg);'}
+        >
+          {confirmBusy ? 'Executing...' : (studio.confirm.confirmLabel ?? 'Execute')}
+        </button>
       </div>
     </div>
   </div>
