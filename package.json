@@ -19,6 +19,9 @@
     "build:server": "tsc -p tsconfig.server.json",
     "build:client": "vite build && node scripts/check-bundle.mjs",
     "build": "npm run build:server && npm run build:client",
+    "start": "node dist/cli/index.js",
+    "dev": "npm run build && node dist/cli/index.js",
+    "prepublishOnly": "npm run build",
     "test": "tsx --test tests/*.test.ts"
   },
   "dependencies": {},
