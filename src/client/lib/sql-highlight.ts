@@ -290,3 +290,21 @@ export function tokenizeSql(sql: string): SqlToken[] {
 
   return tokens;
 }
+
+/** Map a SQL token type to an inline CSS color style string. */
+export function sqlTokenStyle(type: SqlTokenType): string {
+  switch (type) {
+    case 'keyword':
+      return 'color: var(--tok-kw); font-weight: 600;';
+    case 'string':
+      return 'color: var(--tok-str);';
+    case 'number':
+      return 'color: var(--tok-num);';
+    case 'comment':
+      return 'color: var(--tok-cmt); font-style: italic;';
+    case 'operator':
+      return 'color: var(--muted);';
+    default:
+      return '';
+  }
+}

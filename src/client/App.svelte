@@ -2,8 +2,12 @@
   import { onMount } from 'svelte';
   import DataView from './components/DataView.svelte';
   import Icon from './components/Icon.svelte';
+  import Modals from './components/Modals.svelte';
   import Sidebar from './components/Sidebar.svelte';
+  import SqlView from './components/SqlView.svelte';
+  import StructureView from './components/StructureView.svelte';
   import TopBar from './components/TopBar.svelte';
+  import TransferInfoView from './components/TransferInfoView.svelte';
   import { studio, type StudioTab } from './lib/state.svelte.js';
 
   let welcomeAction = $state<'open' | 'create'>('open');
@@ -185,16 +189,32 @@
                   Select a table from the sidebar, or create a new one.
                 </p>
               </div>
+              {#if !studio.isReadonly}
+                <button
+                  type="button"
+                  onclick={() => (studio.modal = 'create-table')}
+                  class="h-8 px-3 rounded-md text-xs font-semibold cursor-pointer"
+                  style="background: var(--accent); color: var(--accent-fg);"
+                >
+                  Create Table
+                </button>
+              {/if}
             </div>
           {/if}
-        {:else}
-          <div class="flex-1 flex items-center justify-center p-6 text-xs" style="color: var(--muted);">
-            {studio.activeTab.toUpperCase()} view is ready to be mounted in Task 11.
-          </div>
+        {:else if studio.activeTab === 'structure'}
+          <StructureView />
+        {:else if studio.activeTab === 'sql'}
+          <SqlView />
+        {:else if studio.activeTab === 'import'}
+          <TransferInfoView mode="import" />
+        {:else if studio.activeTab === 'info'}
+          <TransferInfoView mode="info" />
         {/if}
       </main>
     </div>
   {/if}
+
+  <Modals />
 
   {#if studio.toast}
     <div

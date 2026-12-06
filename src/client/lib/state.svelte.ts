@@ -12,6 +12,16 @@ import { cellValueToFilterString } from './filter-utils.js';
 export type StudioTab = 'data' | 'structure' | 'sql' | 'import' | 'info';
 export type ThemeMode = 'light' | 'dark';
 
+export interface ConfirmRequest {
+  title: string;
+  message: string;
+  sql?: string | null;
+  confirmLabel?: string;
+  danger?: boolean;
+  rebuilt?: boolean;
+  onConfirm: () => Promise<void> | void;
+}
+
 const THEME_STORAGE_KEY = 'sqlite-studio-theme';
 
 function detectInitialTheme(): ThemeMode {
@@ -48,6 +58,7 @@ class StudioState {
 
   pendingFilters = $state<RowFilter[] | null>(null);
   modal = $state<null | 'db' | 'create-table' | 'create-view'>(null);
+  confirm = $state<ConfirmRequest | null>(null);
 
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -211,6 +222,14 @@ class StudioState {
     const next = this.pendingFilters;
     this.pendingFilters = null;
     return next;
+  }
+
+  requestConfirm(req: ConfirmRequest): void {
+    this.confirm = req;
+  }
+
+  closeConfirm(): void {
+    this.confirm = null;
   }
 }
 

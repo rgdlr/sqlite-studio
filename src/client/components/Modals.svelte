@@ -1,0 +1,747 @@
+<script lang="ts">
+  import type { ColumnDraft, TableCreateInput } from '../../shared/types.js';
+  import * as api from '../lib/api.js';
+  import { sqlTokenStyle, tokenizeSql } from '../lib/sql-highlight.js';
+  import { studio } from '../lib/state.svelte.js';
+  import Icon from './Icon.svelte';
+
+  const TYPES = ['INTEGER', 'TEXT', 'REAL', 'BLOB', 'NUMERIC'];
+  const FK_ACTIONS = ['NO ACTION', 'RESTRICT', 'SET NULL', 'SET DEFAULT', 'CASCADE'];
+
+  interface ColFormRow {
+    uid: number;
+    name: string;
+    type: string;
+    pk: boolean;
+    autoincrement: boolean;
+    notnull: boolean;
+    unique: boolean;
+    dfltValue: string;
+    check: string;
+    fkEnabled: boolean;
+    fkTable: string;
+    fkColumn: string;
+    fkOnUpdate: string;
+    fkOnDelete: string;
+  }
+
+  let nextUid = 2;
+  function makeDefaultCol(): ColFormRow {
+    return {
+      uid: nextUid++,
+      name: '',
+      type: 'TEXT',
+      pk: false,
+      autoincrement: false,
+      notnull: false,
+      unique: false,
+      dfltValue: '',
+      check: '',
+      fkEnabled: false,
+      fkTable: '',
+      fkColumn: '',
+      fkOnUpdate: 'NO ACTION',
+      fkOnDelete: 'NO ACTION',
+    };
+  }
+
+  // Create Table state
+  let tableName = $state('');
+  let strict = $state(false);
+  let withoutRowid = $state(false);
+  let cols = $state<ColFormRow[]>([
+    {
+      uid: 1,
+      name: 'id',
+      type: 'INTEGER',
+      pk: true,
+      autoincrement: true,
+      notnull: false,
+      unique: false,
+      dfltValue: '',
+      check: '',
+      fkEnabled: false,
+      fkTable: '',
+      fkColumn: '',
+      fkOnUpdate: 'NO ACTION',
+      fkOnDelete: 'NO ACTION',
+    },
+  ]);
+  let showCreatePreview = $state(false);
+  let createPreviewSql = $state<string | null>(null);
+  let createErr = $state<string | null>(null);
+  let creatingTable = $state(false);
+
+  // Create View state
+  let viewName = $state('');
+  let viewSelectSql = $state('SELECT ');
+  let viewReplace = $state(false);
+  let viewErr = $state<string | null>(null);
+  let creatingView = $state(false);
+
+  // Open/Create DB modal state
+  let dbAction = $state<'open' | 'create'>('open');
+  let dbPath = $state('');
+  let dbErr = $state<string | null>(null);
+  let dbSubmitting = $state(false);
+
+  // Confirm modal state
+  let confirmBusy = $state(false);
+  let confirmErr = $state<string | null>(null);
+
+  $effect(() => {
+    if (studio.modal === 'create-table') {
+      tableName = '';
+      strict = false;
+      withoutRowid = false;
+      cols = [
+        {
+          uid: nextUid++,
+          name: 'id',
+          type: 'INTEGER',
+          pk: true,
+          autoincrement: true,
+          notnull: false,
+          unique: false,
+          dfltValue: '',
+          check: '',
+          fkEnabled: false,
+          fkTable: '',
+          fkColumn: '',
+          fkOnUpdate: 'NO ACTION',
+          fkOnDelete: 'NO ACTION',
+        },
+      ];
+      showCreatePreview = false;
+      createPreviewSql = null;
+      createErr = null;
+    } else if (studio.modal === 'create-view') {
+      viewName = '';
+      viewSelectSql = 'SELECT ';
+      viewReplace = false;
+      viewErr = null;
+    } else if (studio.modal === 'db') {
+      dbAction = 'open';
+      dbPath = '';
+      dbErr = null;
+    }
+  });
+
+  $effect(() => {
+    if (studio.confirm) {
+      confirmErr = null;
+      confirmBusy = false;
+    }
+  });
+
+  function buildTableInput(): TableCreateInput {
+    const columns: ColumnDraft[] = cols.map((c) => ({
+      name: c.name.trim(),
+      type: c.type.trim(),
+      pk: c.pk,
+      autoincrement: c.pk && !withoutRowid && c.type.trim().toUpperCase() === 'INTEGER' ? c.autoincrement : false,
+      notnull: c.notnull,
+      unique: c.unique,
+      dfltValue: c.dfltValue.trim() ? c.dfltValue : null,
+      check: c.check.trim() ? c.check.trim() : null,
+      references:
+        c.fkEnabled && c.fkTable
+          ? {
+              table: c.fkTable,
+              column: c.fkColumn,
+              onUpdate: c.fkOnUpdate,
+              onDelete: c.fkOnDelete,
+            }
+          : null,
+    }));
+    return { name: tableName.trim(), columns, withoutRowid, strict };
+  }
+
+  async function refreshCreatePreview() {
+    createErr = null;
+    try {
+      const res = await api.createTable(buildTableInput(), true);
+      createPreviewSql = res.sql;
+    } catch (err) {
+      createPreviewSql = null;
+      createErr = err instanceof Error ? err.message : 'Preview failed';
+    }
+  }
+
+  async function toggleCreatePreview() {
+    showCreatePreview = !showCreatePreview;
+    if (showCreatePreview) {
+      await refreshCreatePreview();
+    }
+  }
+
+  async function handleCreateTable(e: Event) {
+    e.preventDefault();
+    creatingTable = true;
+    createErr = null;
+    try {
+      const target = tableName.trim();
+      await api.createTable(buildTableInput(), false);
+      studio.modal = null;
+      await studio.loadSchema(target);
+      studio.selectObject(target, 'table');
+      studio.showToast(`Created table "${target}"`, 'success');
+    } catch (err) {
+      createErr = err instanceof Error ? err.message : 'Failed to create table';
+    } finally {
+      creatingTable = false;
+    }
+  }
+
+  async function handleCreateView(e: Event) {
+    e.preventDefault();
+    creatingView = true;
+    viewErr = null;
+    try {
+      const target = viewName.trim();
+      await api.createView({ name: target, selectSql: viewSelectSql, replace: viewReplace });
+      studio.modal = null;
+      await studio.loadSchema(target);
+      studio.selectObject(target, 'view');
+      studio.showToast(`Created view "${target}"`, 'success');
+    } catch (err) {
+      viewErr = err instanceof Error ? err.message : 'Failed to create view';
+    } finally {
+      creatingView = false;
+    }
+  }
+
+  async function handleDbSubmit(e: Event) {
+    e.preventDefault();
+    const target = dbPath.trim();
+    if (!target) return;
+    dbSubmitting = true;
+    dbErr = null;
+    try {
+      await studio.selectDatabase(dbAction, target);
+    } catch (err) {
+      dbErr = err instanceof Error ? err.message : 'Failed to open database';
+    } finally {
+      dbSubmitting = false;
+    }
+  }
+
+  async function runConfirm() {
+    if (!studio.confirm || confirmBusy) return;
+    confirmBusy = true;
+    confirmErr = null;
+    try {
+      await studio.confirm.onConfirm();
+      studio.closeConfirm();
+    } catch (err) {
+      confirmErr = err instanceof Error ? err.message : 'Operation failed';
+    } finally {
+      confirmBusy = false;
+    }
+  }
+
+  function fkTargetCols(tblName: string): string[] {
+    return (studio.schema?.tables.find((t) => t.name === tblName)?.columns ?? []).map((c) => c.name);
+  }
+</script>
+
+<svelte:window
+  onkeydown={(e) => {
+    if (e.key === 'Escape') {
+      if (studio.confirm && !confirmBusy) studio.closeConfirm();
+      else if (studio.modal) studio.modal = null;
+    }
+  }}
+/>
+
+{#if studio.modal === 'create-table'}
+  <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55">
+    <div
+      class="w-full max-w-4xl max-h-[90vh] flex flex-col rounded-xl border shadow-2xl overflow-hidden"
+      style="background: var(--surface); border-color: var(--border);"
+    >
+      <div class="px-4 py-3 border-b flex items-center justify-between" style="border-color: var(--border);">
+        <h2 class="text-sm font-semibold">Create Table</h2>
+        <button type="button" onclick={() => (studio.modal = null)} class="p-1 rounded opacity-70 hover:opacity-100 cursor-pointer" aria-label="Close">
+          <Icon name="x" size={15} />
+        </button>
+      </div>
+
+      <form onsubmit={handleCreateTable} class="flex-1 flex flex-col min-h-0">
+        <div class="flex-1 overflow-y-auto p-4 space-y-4 text-xs">
+          <div class="flex flex-wrap items-center gap-3">
+            <label class="flex-1 min-w-52 space-y-1">
+              <span class="font-medium" style="color: var(--muted);">Table Name</span>
+              <input
+                type="text"
+                bind:value={tableName}
+                required
+                placeholder="e.g. orders"
+                class="w-full h-8 px-2.5 rounded border font-mono-code outline-none"
+                style="background: var(--surface-2); border-color: var(--border); color: var(--text);"
+              />
+            </label>
+            <label class="flex items-center gap-1.5 pt-4 cursor-pointer">
+              <input type="checkbox" bind:checked={strict} />
+              <span class="font-mono-code">STRICT</span>
+            </label>
+            <label class="flex items-center gap-1.5 pt-4 cursor-pointer">
+              <input type="checkbox" bind:checked={withoutRowid} />
+              <span class="font-mono-code">WITHOUT ROWID</span>
+            </label>
+            <button
+              type="button"
+              onclick={toggleCreatePreview}
+              class="mt-4 h-8 px-2.5 rounded border font-medium flex items-center gap-1.5 cursor-pointer"
+              style={showCreatePreview
+                ? 'background: var(--accent-soft); border-color: var(--accent); color: var(--accent);'
+                : 'background: var(--surface-2); border-color: var(--border); color: var(--text);'}
+            >
+              <Icon name="code" size={13} />
+              <span>SQL Preview</span>
+            </button>
+          </div>
+
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="font-semibold uppercase tracking-wider text-[11px]" style="color: var(--muted);">
+                Columns ({cols.length})
+              </span>
+              <button
+                type="button"
+                onclick={() => (cols = [...cols, makeDefaultCol()])}
+                class="h-7 px-2.5 rounded border font-medium flex items-center gap-1 cursor-pointer"
+                style="background: var(--surface-2); border-color: var(--border); color: var(--accent);"
+              >
+                <Icon name="plus" size={12} />
+                <span>Add Column</span>
+              </button>
+            </div>
+
+            <div class="space-y-2">
+              {#each cols as col, idx (col.uid)}
+                <div class="p-2.5 rounded-lg border space-y-2" style="background: var(--surface-2); border-color: var(--border);">
+                  <div class="grid grid-cols-12 gap-2 items-center">
+                    <input
+                      type="text"
+                      bind:value={col.name}
+                      required
+                      placeholder="column_name"
+                      class="col-span-3 h-7 px-2 rounded border font-mono-code outline-none"
+                      style="background: var(--surface); border-color: var(--border); color: var(--text);"
+                    />
+                    <input
+                      type="text"
+                      list="sqlite-col-types"
+                      bind:value={col.type}
+                      placeholder="TYPE"
+                      class="col-span-2 h-7 px-2 rounded border font-mono-code uppercase outline-none"
+                      style="background: var(--surface); border-color: var(--border); color: var(--text);"
+                    />
+                    <input
+                      type="text"
+                      bind:value={col.dfltValue}
+                      placeholder="DEFAULT (e.g. 0, 'a')"
+                      class="col-span-3 h-7 px-2 rounded border font-mono-code outline-none"
+                      style="background: var(--surface); border-color: var(--border); color: var(--text);"
+                    />
+                    <div class="col-span-3 flex flex-wrap items-center gap-2 text-[11px]">
+                      <label class="flex items-center gap-1 cursor-pointer" title="Primary Key">
+                        <input type="checkbox" bind:checked={col.pk} />
+                        <span>PK</span>
+                      </label>
+                      <label
+                        class="flex items-center gap-1 cursor-pointer"
+                        title="AUTOINCREMENT (requires single INTEGER PK)"
+                      >
+                        <input
+                          type="checkbox"
+                          bind:checked={col.autoincrement}
+                          disabled={!col.pk || withoutRowid || col.type.trim().toUpperCase() !== 'INTEGER'}
+                        />
+                        <span>AI</span>
+                      </label>
+                      <label class="flex items-center gap-1 cursor-pointer" title="NOT NULL">
+                        <input type="checkbox" bind:checked={col.notnull} />
+                        <span>NN</span>
+                      </label>
+                      <label class="flex items-center gap-1 cursor-pointer" title="UNIQUE">
+                        <input type="checkbox" bind:checked={col.unique} />
+                        <span>UQ</span>
+                      </label>
+                      <label class="flex items-center gap-1 cursor-pointer" title="Foreign Key">
+                        <input type="checkbox" bind:checked={col.fkEnabled} />
+                        <span>FK</span>
+                      </label>
+                    </div>
+                    <div class="col-span-1 flex justify-end">
+                      <button
+                        type="button"
+                        disabled={cols.length <= 1}
+                        onclick={() => (cols = cols.filter((_, i) => i !== idx))}
+                        class="p-1 rounded opacity-70 hover:opacity-100 disabled:opacity-30 cursor-pointer"
+                        style="color: var(--danger);"
+                        aria-label="Remove column"
+                      >
+                        <Icon name="trash" size={13} />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="flex flex-wrap items-center gap-2">
+                    <input
+                      type="text"
+                      bind:value={col.check}
+                      placeholder="Optional CHECK expression (e.g. price >= 0)"
+                      class="flex-1 min-w-44 h-7 px-2 rounded border font-mono-code outline-none text-[11px]"
+                      style="background: var(--surface); border-color: var(--border); color: var(--text);"
+                    />
+                    {#if col.fkEnabled}
+                      <select
+                        bind:value={col.fkTable}
+                        onchange={() => {
+                          const targetCols = fkTargetCols(col.fkTable);
+                          col.fkColumn = targetCols[0] ?? '';
+                        }}
+                        class="h-7 px-2 rounded border text-[11px] outline-none"
+                        style="background: var(--surface); border-color: var(--border); color: var(--text);"
+                      >
+                        <option value="">Target table...</option>
+                        {#each studio.schema?.tables ?? [] as t (t.name)}
+                          <option value={t.name}>{t.name}</option>
+                        {/each}
+                      </select>
+                      <select
+                        bind:value={col.fkColumn}
+                        class="h-7 px-2 rounded border text-[11px] outline-none"
+                        style="background: var(--surface); border-color: var(--border); color: var(--text);"
+                      >
+                        <option value="">Target col...</option>
+                        {#each fkTargetCols(col.fkTable) as tc (tc)}
+                          <option value={tc}>{tc}</option>
+                        {/each}
+                      </select>
+                      <select
+                        bind:value={col.fkOnDelete}
+                        title="ON DELETE"
+                        class="h-7 px-1.5 rounded border text-[11px] outline-none"
+                        style="background: var(--surface); border-color: var(--border); color: var(--text);"
+                      >
+                        {#each FK_ACTIONS as act (act)}
+                          <option value={act}>DEL: {act}</option>
+                        {/each}
+                      </select>
+                      <select
+                        bind:value={col.fkOnUpdate}
+                        title="ON UPDATE"
+                        class="h-7 px-1.5 rounded border text-[11px] outline-none"
+                        style="background: var(--surface); border-color: var(--border); color: var(--text);"
+                      >
+                        {#each FK_ACTIONS as act (act)}
+                          <option value={act}>UPD: {act}</option>
+                        {/each}
+                      </select>
+                    {/if}
+                  </div>
+                </div>
+              {/each}
+            </div>
+          </div>
+
+          {#if showCreatePreview}
+            <div class="rounded-lg border p-3 space-y-2" style="background: var(--bg); border-color: var(--border);">
+              <div class="flex items-center justify-between">
+                <span class="font-semibold text-[11px]" style="color: var(--muted);">Generated DDL Preview</span>
+                <button
+                  type="button"
+                  onclick={refreshCreatePreview}
+                  class="text-[11px] underline cursor-pointer"
+                  style="color: var(--accent);"
+                >
+                  Refresh
+                </button>
+              </div>
+              {#if createPreviewSql}
+                <pre class="font-mono-code text-[11px] whitespace-pre-wrap overflow-x-auto">{#each tokenizeSql(createPreviewSql) as tok}<span style={sqlTokenStyle(tok.type)}>{tok.text}</span>{/each}</pre>
+              {/if}
+            </div>
+          {/if}
+
+          {#if createErr}
+            <p class="text-xs font-medium" style="color: var(--danger);">{createErr}</p>
+          {/if}
+        </div>
+
+        <div class="px-4 py-3 border-t flex justify-end gap-2" style="border-color: var(--border);">
+          <button
+            type="button"
+            onclick={() => (studio.modal = null)}
+            class="h-8 px-3 rounded border text-xs cursor-pointer"
+            style="background: var(--surface-2); border-color: var(--border);"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={creatingTable || !tableName.trim()}
+            class="h-8 px-4 rounded text-xs font-semibold cursor-pointer disabled:opacity-50"
+            style="background: var(--accent); color: var(--accent-fg);"
+          >
+            {creatingTable ? 'Creating...' : 'Create Table'}
+          </button>
+        </div>
+      </form>
+
+      <datalist id="sqlite-col-types">
+        {#each TYPES as t (t)}
+          <option value={t}></option>
+        {/each}
+      </datalist>
+    </div>
+  </div>
+{/if}
+
+{#if studio.modal === 'create-view'}
+  <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55">
+    <div
+      class="w-full max-w-2xl rounded-xl border shadow-2xl overflow-hidden"
+      style="background: var(--surface); border-color: var(--border);"
+    >
+      <div class="px-4 py-3 border-b flex items-center justify-between" style="border-color: var(--border);">
+        <h2 class="text-sm font-semibold">Create View</h2>
+        <button type="button" onclick={() => (studio.modal = null)} class="p-1 rounded opacity-70 hover:opacity-100 cursor-pointer" aria-label="Close">
+          <Icon name="x" size={15} />
+        </button>
+      </div>
+
+      <form onsubmit={handleCreateView} class="p-4 space-y-3 text-xs">
+        <div class="flex items-end gap-3">
+          <label class="flex-1 space-y-1">
+            <span class="font-medium" style="color: var(--muted);">View Name</span>
+            <input
+              type="text"
+              bind:value={viewName}
+              required
+              placeholder="e.g. active_users"
+              class="w-full h-8 px-2.5 rounded border font-mono-code outline-none"
+              style="background: var(--surface-2); border-color: var(--border); color: var(--text);"
+            />
+          </label>
+          <label class="flex items-center gap-1.5 pb-1.5 cursor-pointer">
+            <input type="checkbox" bind:checked={viewReplace} />
+            <span>Replace if exists</span>
+          </label>
+        </div>
+
+        <label class="block space-y-1">
+          <span class="font-medium" style="color: var(--muted);">SELECT Query</span>
+          <textarea
+            bind:value={viewSelectSql}
+            rows="6"
+            required
+            placeholder="SELECT id, name FROM users WHERE active = 1"
+            class="w-full p-2.5 rounded border font-mono-code outline-none"
+            style="background: var(--surface-2); border-color: var(--border); color: var(--text);"
+          ></textarea>
+        </label>
+
+        {#if viewErr}
+          <p style="color: var(--danger);">{viewErr}</p>
+        {/if}
+
+        <div class="flex justify-end gap-2 pt-1">
+          <button
+            type="button"
+            onclick={() => (studio.modal = null)}
+            class="h-8 px-3 rounded border cursor-pointer"
+            style="background: var(--surface-2); border-color: var(--border);"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={creatingView || !viewName.trim() || !viewSelectSql.trim()}
+            class="h-8 px-4 rounded font-semibold cursor-pointer disabled:opacity-50"
+            style="background: var(--accent); color: var(--accent-fg);"
+          >
+            {creatingView ? 'Creating...' : 'Create View'}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+{/if}
+
+{#if studio.modal === 'db'}
+  <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55">
+    <div
+      class="w-full max-w-md rounded-xl border shadow-2xl overflow-hidden"
+      style="background: var(--surface); border-color: var(--border);"
+    >
+      <div class="px-4 py-3 border-b flex items-center justify-between" style="border-color: var(--border);">
+        <h2 class="text-sm font-semibold">Open or Create Database</h2>
+        <button type="button" onclick={() => (studio.modal = null)} class="p-1 rounded opacity-70 hover:opacity-100 cursor-pointer" aria-label="Close">
+          <Icon name="x" size={15} />
+        </button>
+      </div>
+
+      <form onsubmit={handleDbSubmit} class="p-4 space-y-3 text-xs">
+        <div class="flex gap-1.5">
+          <button
+            type="button"
+            onclick={() => (dbAction = 'open')}
+            class="flex-1 py-1.5 rounded border font-medium cursor-pointer"
+            style={dbAction === 'open'
+              ? 'background: var(--accent-soft); border-color: var(--accent); color: var(--accent);'
+              : 'background: var(--surface-2); border-color: var(--border); color: var(--muted);'}
+          >
+            Open Existing
+          </button>
+          <button
+            type="button"
+            disabled={studio.isReadonly}
+            onclick={() => (dbAction = 'create')}
+            class="flex-1 py-1.5 rounded border font-medium cursor-pointer disabled:opacity-40"
+            style={dbAction === 'create'
+              ? 'background: var(--accent-soft); border-color: var(--accent); color: var(--accent);'
+              : 'background: var(--surface-2); border-color: var(--border); color: var(--muted);'}
+          >
+            Create New
+          </button>
+        </div>
+
+        <input
+          type="text"
+          bind:value={dbPath}
+          placeholder={dbAction === 'create' ? './studio.db' : './path/to/file.sqlite'}
+          class="w-full h-8 px-2.5 rounded border font-mono-code outline-none"
+          style="background: var(--surface-2); border-color: var(--border); color: var(--text);"
+        />
+
+        {#if studio.meta?.databases.length}
+          <div class="space-y-1">
+            <span class="text-[11px]" style="color: var(--muted);">Detected / Open Databases</span>
+            <div class="max-h-32 overflow-y-auto space-y-1">
+              {#each studio.meta.databases as db (db.path)}
+                <button
+                  type="button"
+                  onclick={() => void studio.selectDatabase('switch', db.path)}
+                  class="w-full px-2.5 py-1.5 rounded border text-left flex items-center justify-between cursor-pointer"
+                  style={db.path === studio.meta.activePath
+                    ? 'background: var(--accent-soft); border-color: var(--accent); color: var(--accent);'
+                    : 'background: var(--surface-2); border-color: var(--border); color: var(--text);'}
+                >
+                  <span class="font-medium truncate">{db.name}</span>
+                  <span class="text-[10px] font-mono-code truncate ml-2" style="color: var(--muted);">{db.path}</span>
+                </button>
+              {/each}
+            </div>
+          </div>
+        {/if}
+
+        {#if dbErr}
+          <p style="color: var(--danger);">{dbErr}</p>
+        {/if}
+
+        <div class="flex justify-end gap-2">
+          <button
+            type="button"
+            onclick={() => (studio.modal = null)}
+            class="h-8 px-3 rounded border cursor-pointer"
+            style="background: var(--surface-2); border-color: var(--border);"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={dbSubmitting || !dbPath.trim()}
+            class="h-8 px-4 rounded font-semibold cursor-pointer disabled:opacity-50"
+            style="background: var(--accent); color: var(--accent-fg);"
+          >
+            {dbSubmitting ? 'Working...' : dbAction === 'create' ? 'Create' : 'Open'}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+{/if}
+
+{#if studio.confirm}
+  <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55">
+    <div
+      class="w-full max-w-xl rounded-xl border shadow-2xl overflow-hidden"
+      style="background: var(--surface); border-color: var(--border);"
+    >
+      <div class="px-4 py-3 border-b flex items-center justify-between" style="border-color: var(--border);">
+        <div class="flex items-center gap-2">
+          {#if studio.confirm.danger}
+            <span style="color: var(--danger);"><Icon name="warning" size={16} /></span>
+          {/if}
+          <h2 class="text-sm font-semibold">{studio.confirm.title}</h2>
+        </div>
+        <button
+          type="button"
+          disabled={confirmBusy}
+          onclick={() => studio.closeConfirm()}
+          class="p-1 rounded opacity-70 hover:opacity-100 cursor-pointer"
+          aria-label="Close"
+        >
+          <Icon name="x" size={15} />
+        </button>
+      </div>
+
+      <div class="p-4 space-y-3 text-xs">
+        <p style="color: var(--text);">{studio.confirm.message}</p>
+
+        {#if studio.confirm.rebuilt}
+          <div
+            class="px-3 py-2 rounded border text-[11px] flex items-center gap-2"
+            style="background: var(--accent-soft); border-color: var(--accent); color: var(--accent);"
+          >
+            <Icon name="info" size={14} />
+            <span>SQLite requires a safe 12-step table rebuild (transactional copy, indexes &amp; triggers preserved).</span>
+          </div>
+        {/if}
+
+        {#if studio.confirm.sql}
+          <div class="space-y-1">
+            <span class="text-[11px] font-semibold uppercase tracking-wider" style="color: var(--muted);">
+              SQL Preview
+            </span>
+            <pre
+              class="p-3 rounded-lg border font-mono-code text-[11px] max-h-60 overflow-auto whitespace-pre-wrap"
+              style="background: var(--bg); border-color: var(--border);"
+            >{#each tokenizeSql(studio.confirm.sql) as tok}<span style={sqlTokenStyle(tok.type)}>{tok.text}</span>{/each}</pre>
+          </div>
+        {/if}
+
+        {#if confirmErr}
+          <p class="font-medium" style="color: var(--danger);">{confirmErr}</p>
+        {/if}
+
+        <div class="flex justify-end gap-2 pt-1">
+          <button
+            type="button"
+            disabled={confirmBusy}
+            onclick={() => studio.closeConfirm()}
+            class="h-8 px-3 rounded border cursor-pointer"
+            style="background: var(--surface-2); border-color: var(--border);"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            disabled={confirmBusy}
+            onclick={runConfirm}
+            class="h-8 px-4 rounded font-semibold cursor-pointer disabled:opacity-50"
+            style={studio.confirm.danger
+              ? 'background: var(--danger); color: #fff;'
+              : 'background: var(--accent); color: var(--accent-fg);'}
+          >
+            {confirmBusy ? 'Executing...' : (studio.confirm.confirmLabel ?? 'Execute')}
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+{/if}
