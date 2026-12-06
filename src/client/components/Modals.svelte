@@ -622,7 +622,7 @@
       </div>
 
       <form onsubmit={handleCreateView} class="flex-1 flex flex-col min-h-0 text-xs">
-        <div class="flex-1 overflow-y-auto px-5 py-3 space-y-3.5">
+        <div class="flex-1 overflow-y-auto px-5 py-4 space-y-4">
           <div class="flex flex-wrap items-end gap-3">
             <label class="flex-1 min-w-44 flex flex-col gap-1.5">
               <span class="text-[11px] font-medium" style="color: var(--muted);">View Name</span>
@@ -644,36 +644,39 @@
             <span class="text-[11px] font-medium" style="color: var(--muted);">SELECT Query</span>
             <textarea
               bind:value={viewSelectSql}
-              rows="6"
+              rows="7"
               required
               placeholder="SELECT id, name FROM users WHERE active = 1"
-              class="w-full p-2.5 rounded-md border font-mono-code outline-none"
+              class="w-full p-3 rounded-lg border font-mono-code outline-none transition-colors focus:border-[var(--accent)]"
               style="background: var(--surface-2); border-color: var(--border); color: var(--text);"
             ></textarea>
           </label>
-
-          {#if viewErr}
-            <p style="color: var(--danger);">{viewErr}</p>
-          {/if}
         </div>
 
-        <div class="st-modal-foot">
-          <button
-            type="button"
-            onclick={() => (studio.modal = null)}
-            class="h-8 px-3 rounded-md border cursor-pointer"
-            style="background: var(--surface); border-color: var(--border);"
-          >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            disabled={creatingView || !viewName.trim() || !viewSelectSql.trim()}
-            class="h-8 px-4 rounded-md font-semibold cursor-pointer disabled:opacity-50"
-            style="background: var(--accent); color: var(--accent-fg);"
-          >
-            {creatingView ? 'Creating...' : 'Create View'}
-          </button>
+        <div class="st-modal-foot text-xs !justify-between">
+          <div class="min-w-0 truncate text-[11px]">
+            {#if viewErr}
+              <span class="font-medium" style="color: var(--danger);">{viewErr}</span>
+            {/if}
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onclick={() => (studio.modal = null)}
+              class="h-8 px-3 rounded-md border cursor-pointer"
+              style="background: var(--surface); border-color: var(--border);"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={creatingView || !viewName.trim() || !viewSelectSql.trim()}
+              class="h-8 px-4 rounded-md font-semibold cursor-pointer disabled:opacity-50"
+              style="background: var(--accent); color: var(--accent-fg);"
+            >
+              {creatingView ? 'Creating...' : 'Create View'}
+            </button>
+          </div>
         </div>
       </form>
     </div>
@@ -699,86 +702,93 @@
         </button>
       </div>
 
-      <form onsubmit={handleDbSubmit} class="p-4 space-y-3 text-xs">
-        <div
-          class="grid grid-cols-2 p-0.5 rounded-md border"
-          style="background: var(--surface-2); border-color: var(--border);"
-        >
-          <button
-            type="button"
-            disabled={studio.isReadonly}
-            onclick={() => (dbAction = 'open')}
-            class="h-7 rounded font-medium cursor-pointer disabled:opacity-40"
-            style={dbAction === 'open'
-              ? 'background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,0.12);'
-              : 'color: var(--muted);'}
-          >
-            Open Existing
-          </button>
-          <button
-            type="button"
-            disabled={studio.isReadonly}
-            onclick={() => (dbAction = 'create')}
-            class="h-7 rounded font-medium cursor-pointer disabled:opacity-40"
-            style={dbAction === 'create'
-              ? 'background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,0.12);'
-              : 'color: var(--muted);'}
-          >
-            Create New
-          </button>
-        </div>
-
-        <input
-          type="text"
-          disabled={studio.isReadonly}
-          bind:value={dbPath}
-          placeholder={dbAction === 'create' ? './studio.db' : './path/to/file.sqlite'}
-          class="w-full h-8 px-2.5 rounded border font-mono-code outline-none disabled:opacity-40"
-          style="background: var(--surface-2); border-color: var(--border); color: var(--text);"
-        />
-
-        {#if studio.meta?.databases.length}
-          <div class="space-y-1">
-            <span class="text-[11px]" style="color: var(--muted);">Detected / Open Databases</span>
-            <div class="max-h-32 overflow-y-auto space-y-1">
-              {#each studio.meta.databases as db (db.path)}
-                <button
-                  type="button"
-                  onclick={() => void handleDbSwitch(db.path)}
-                  class="w-full px-2.5 py-1.5 rounded border text-left flex items-center justify-between cursor-pointer"
-                  style={db.path === studio.meta.activePath
-                    ? 'background: var(--accent-soft); border-color: var(--accent); color: var(--accent);'
-                    : 'background: var(--surface-2); border-color: var(--border); color: var(--text);'}
-                >
-                  <span class="font-medium truncate">{db.name}</span>
-                  <span class="text-[10px] font-mono-code truncate ml-2" style="color: var(--muted);">{db.path}</span>
-                </button>
-              {/each}
-            </div>
-          </div>
-        {/if}
-
-        {#if dbErr}
-          <p style="color: var(--danger);">{dbErr}</p>
-        {/if}
-
-        <div class="flex justify-end gap-2">
-          <button
-            type="button"
-            onclick={() => (studio.modal = null)}
-            class="h-8 px-3 rounded border cursor-pointer"
+      <form onsubmit={handleDbSubmit} class="flex flex-col text-xs">
+        <div class="p-5 space-y-4">
+          <div
+            class="grid grid-cols-2 p-0.5 rounded-md border"
             style="background: var(--surface-2); border-color: var(--border);"
           >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            disabled={studio.isReadonly || dbSubmitting || !dbPath.trim()}
-            class="h-8 px-4 rounded font-semibold cursor-pointer disabled:opacity-50"
-            style="background: var(--accent); color: var(--accent-fg);"
-          >
-            {dbSubmitting ? 'Working...' : dbAction === 'create' ? 'Create' : 'Open'}
-          </button>
+            <button
+              type="button"
+              disabled={studio.isReadonly}
+              onclick={() => (dbAction = 'open')}
+              class="h-7 rounded font-medium cursor-pointer disabled:opacity-40"
+              style={dbAction === 'open'
+                ? 'background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,0.12);'
+                : 'color: var(--muted);'}
+            >
+              Open Existing
+            </button>
+            <button
+              type="button"
+              disabled={studio.isReadonly}
+              onclick={() => (dbAction = 'create')}
+              class="h-7 rounded font-medium cursor-pointer disabled:opacity-40"
+              style={dbAction === 'create'
+                ? 'background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,0.12);'
+                : 'color: var(--muted);'}
+            >
+              Create New
+            </button>
+          </div>
+
+          <label class="flex flex-col gap-1.5">
+            <span class="text-[11px] font-medium" style="color: var(--muted);">Database Path</span>
+            <input
+              type="text"
+              disabled={studio.isReadonly}
+              bind:value={dbPath}
+              placeholder={dbAction === 'create' ? './studio.db' : './path/to/file.sqlite'}
+              class="st-input font-mono-code disabled:opacity-40"
+            />
+          </label>
+
+          {#if studio.meta?.databases.length}
+            <div class="space-y-1.5">
+              <span class="text-[11px] font-medium" style="color: var(--muted);">Detected Databases</span>
+              <div class="max-h-36 overflow-y-auto space-y-1">
+                {#each studio.meta.databases as db (db.path)}
+                  <button
+                    type="button"
+                    onclick={() => void handleDbSwitch(db.path)}
+                    class="w-full px-3 py-2 rounded-lg border text-left flex items-center justify-between cursor-pointer transition-colors hover:border-[var(--muted)]"
+                    style={db.path === studio.meta.activePath
+                      ? 'background: var(--accent-soft); border-color: var(--accent); color: var(--accent);'
+                      : 'background: var(--surface-2); border-color: var(--border); color: var(--text);'}
+                  >
+                    <span class="font-medium truncate">{db.name}</span>
+                    <span class="text-[10px] font-mono-code truncate ml-2" style="color: var(--muted);">{db.path}</span>
+                  </button>
+                {/each}
+              </div>
+            </div>
+          {/if}
+        </div>
+
+        <div class="st-modal-foot text-xs !justify-between">
+          <div class="min-w-0 truncate text-[11px]">
+            {#if dbErr}
+              <span class="font-medium" style="color: var(--danger);">{dbErr}</span>
+            {/if}
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onclick={() => (studio.modal = null)}
+              class="h-8 px-3 rounded-md border cursor-pointer"
+              style="background: var(--surface); border-color: var(--border);"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={studio.isReadonly || dbSubmitting || !dbPath.trim()}
+              class="h-8 px-4 rounded-md font-semibold cursor-pointer disabled:opacity-50"
+              style="background: var(--accent); color: var(--accent-fg);"
+            >
+              {dbSubmitting ? 'Working...' : dbAction === 'create' ? 'Create Database' : 'Open Database'}
+            </button>
+          </div>
         </div>
       </form>
     </div>

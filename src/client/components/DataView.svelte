@@ -1211,7 +1211,7 @@
       </div>
 
       <form onsubmit={(e) => void submitAddRow(e, false)} class="flex-1 flex flex-col min-h-0">
-        <div class="flex-1 overflow-y-auto px-5 py-3 space-y-4 text-xs">
+        <div class="flex-1 overflow-y-auto px-5 py-4 space-y-4 text-xs">
           {#each visibleColumns as col (col.name)}
             {@const field = addFields[col.name]}
             {@const fk = fkMap.get(col.name)}
@@ -1337,38 +1337,47 @@
             {/if}
           {/each}
 
-          {#if addError}
-            <p class="text-xs font-medium" style="color: var(--danger);">{addError}</p>
-          {/if}
         </div>
 
-        <div class="st-modal-foot text-xs">
-          <button
-            type="button"
-            disabled={addSubmitting}
-            onclick={() => (addModalOpen = false)}
-            class="h-8 px-3 rounded-md border cursor-pointer"
-            style="background: var(--surface); border-color: var(--border);"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            disabled={addSubmitting}
-            onclick={(e) => void submitAddRow(e, true)}
-            class="h-8 px-3 rounded-md border font-medium cursor-pointer disabled:opacity-50"
-            style="background: var(--surface); border-color: var(--border); color: var(--text);"
-          >
-            Insert &amp; Another
-          </button>
-          <button
-            type="submit"
-            disabled={addSubmitting}
-            class="h-8 px-3.5 rounded-md font-semibold cursor-pointer disabled:opacity-50"
-            style="background: var(--accent); color: var(--accent-fg);"
-          >
-            {addSubmitting ? 'Inserting...' : 'Insert Row'}
-          </button>
+        <div class="st-modal-foot text-xs !justify-between">
+          <div class="min-w-0 truncate text-[11px]">
+            {#if addError}
+              <span class="font-medium" style="color: var(--danger);">{addError}</span>
+            {:else}
+              <span style="color: var(--muted);">
+                {visibleColumns.length} field{visibleColumns.length === 1 ? '' : 's'}
+              </span>
+            {/if}
+          </div>
+
+          <div class="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              disabled={addSubmitting}
+              onclick={() => (addModalOpen = false)}
+              class="h-8 px-3 rounded-md border cursor-pointer"
+              style="background: var(--surface); border-color: var(--border);"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={addSubmitting}
+              onclick={(e) => void submitAddRow(e, true)}
+              class="h-8 px-3 rounded-md border font-medium cursor-pointer disabled:opacity-50"
+              style="background: var(--surface); border-color: var(--border); color: var(--text);"
+            >
+              Insert &amp; Another
+            </button>
+            <button
+              type="submit"
+              disabled={addSubmitting}
+              class="h-8 px-4 rounded-md font-semibold cursor-pointer disabled:opacity-50"
+              style="background: var(--accent); color: var(--accent-fg);"
+            >
+              {addSubmitting ? 'Inserting...' : 'Insert Row'}
+            </button>
+          </div>
         </div>
       </form>
     </div>
@@ -1377,22 +1386,32 @@
 
 <!-- JSON / Long-Text Inspector Modal -->
 {#if inspectCell}
-  <div class="st-backdrop">
+  <div
+    class="st-backdrop"
+    role="presentation"
+    onclick={(e) => {
+      if (e.target === e.currentTarget) inspectCell = null;
+    }}
+  >
     <div class="st-modal max-w-xl max-h-[85vh]">
       <div class="st-modal-head">
-        <span class="text-sm font-semibold">
-          {inspectCell.col.name} ({inspectCell.col.type || 'ANY'})
-        </span>
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="text-sm font-semibold truncate">{inspectCell.col.name}</span>
+          <span class="font-mono-code text-[11px] uppercase shrink-0" style="color: var(--muted);">
+            {inspectCell.col.type || 'ANY'}
+          </span>
+        </div>
         <button
           type="button"
           onclick={() => (inspectCell = null)}
           class="p-1 rounded opacity-70 hover:opacity-100 cursor-pointer"
+          aria-label="Close"
         >
           <Icon name="x" size={14} />
         </button>
       </div>
 
-      <div class="p-4 space-y-3 overflow-y-auto text-xs">
+      <div class="p-5 space-y-3 overflow-y-auto text-xs">
         {#if inspectCell.prettyJson}
           <div class="flex justify-end">
             <button
@@ -1400,7 +1419,7 @@
               onclick={() => {
                 if (inspectCell?.prettyJson) inspectCell.text = inspectCell.prettyJson;
               }}
-              class="px-2 py-1 rounded border cursor-pointer"
+              class="h-7 px-2.5 rounded-md border text-[11px] font-medium cursor-pointer transition-colors hover:border-[var(--muted)]"
               style="background: var(--surface-2); border-color: var(--border); color: var(--accent);"
             >
               Format JSON
@@ -1413,40 +1432,40 @@
           readonly={!canMutate}
           disabled={inspectCell.isNull}
           bind:value={inspectCell.text}
-          class="w-full p-2.5 rounded border font-mono-code text-xs outline-none disabled:opacity-50"
+          class="w-full p-3 rounded-lg border font-mono-code text-xs outline-none transition-colors focus:border-[var(--accent)] disabled:opacity-50"
           style="background: var(--surface-2); border-color: var(--border); color: var(--text);"
         ></textarea>
+      </div>
 
-        <div class="flex items-center justify-between">
+      <div class="st-modal-foot text-xs !justify-between">
+        {#if canMutate}
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" bind:checked={inspectCell.isNull} />
+            <span>Set as SQL NULL</span>
+          </label>
+        {:else}
+          <span></span>
+        {/if}
+
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            onclick={() => (inspectCell = null)}
+            class="h-8 px-3 rounded-md border cursor-pointer"
+            style="background: var(--surface); border-color: var(--border);"
+          >
+            Close
+          </button>
           {#if canMutate}
-            <label class="flex items-center gap-2 cursor-pointer">
-              <input type="checkbox" bind:checked={inspectCell.isNull} />
-              <span>Set as SQL NULL</span>
-            </label>
-          {:else}
-            <span></span>
-          {/if}
-
-          <div class="flex gap-2">
             <button
               type="button"
-              onclick={() => (inspectCell = null)}
-              class="h-8 px-3 rounded border cursor-pointer"
-              style="background: var(--surface-2); border-color: var(--border);"
+              onclick={() => void saveInspector()}
+              class="h-8 px-4 rounded-md font-semibold cursor-pointer"
+              style="background: var(--accent); color: var(--accent-fg);"
             >
-              Close
+              Save Value
             </button>
-            {#if canMutate}
-              <button
-                type="button"
-                onclick={() => void saveInspector()}
-                class="h-8 px-3 rounded font-medium cursor-pointer"
-                style="background: var(--accent); color: var(--accent-fg);"
-              >
-                Save
-              </button>
-            {/if}
-          </div>
+          {/if}
         </div>
       </div>
     </div>
