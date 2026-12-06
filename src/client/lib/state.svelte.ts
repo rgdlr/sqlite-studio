@@ -189,7 +189,7 @@ class StudioState {
     this.activeTable = name;
     this.activeObjectKind = resolvedKind;
     this.pendingFilters = null;
-    if (this.activeTab === 'info') {
+    if (this.activeTab !== 'data' && this.activeTab !== 'structure') {
       this.activeTab = 'data';
     }
   }

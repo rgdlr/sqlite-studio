@@ -215,6 +215,21 @@
   </div>
 
   <div class="flex-1 overflow-y-auto px-3 pb-3 space-y-4">
+    <button
+      type="button"
+      onclick={() => {
+        studio.setTab('sql');
+        onClose?.();
+      }}
+      class="w-full px-2 py-1.5 rounded-md text-xs flex items-center gap-2 cursor-pointer transition-colors {studio.activeTab === 'sql' ? '' : 'st-menu-item'}"
+      style={studio.activeTab === 'sql'
+        ? 'background: var(--accent-soft); color: var(--accent); font-weight: 600;'
+        : 'color: var(--text);'}
+    >
+      <Icon name="sql" size={14} />
+      <span>SQL Console</span>
+    </button>
+
     <section>
       <div class="flex items-center justify-between px-1 mb-1.5">
         <span class="text-[11px] font-medium" style="color: var(--muted);">
@@ -240,7 +255,7 @@
       {:else}
         <ul class="space-y-0.5">
           {#each filteredTables as table (table.name)}
-            {@const isActive = studio.activeTable === table.name && studio.activeObjectKind === 'table'}
+            {@const isActive = studio.activeTab !== 'sql' && studio.activeTable === table.name && studio.activeObjectKind === 'table'}
             {@const expandKey = `t:${table.name}`}
             {@const isExpanded = !!expanded[expandKey]}
             {@const fkSet = new Set(table.foreignKeys.map((fk) => fk.from))}
@@ -335,7 +350,7 @@
       {:else}
         <ul class="space-y-0.5">
           {#each filteredViews as view (view.name)}
-            {@const isActive = studio.activeTable === view.name && studio.activeObjectKind === 'view'}
+            {@const isActive = studio.activeTab !== 'sql' && studio.activeTable === view.name && studio.activeObjectKind === 'view'}
             {@const expandKey = `v:${view.name}`}
             {@const isExpanded = !!expanded[expandKey]}
             <li>

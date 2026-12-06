@@ -18,7 +18,6 @@
   const TABS: Array<{ id: StudioTab; label: string }> = [
     { id: 'data', label: 'Data' },
     { id: 'structure', label: 'Structure' },
-    { id: 'sql', label: 'SQL' },
     { id: 'import', label: 'Import / Export' },
     { id: 'info', label: 'Info' },
   ];
@@ -168,21 +167,28 @@
             >
               <Icon name="menu" size={14} />
             </button>
-            {#each TABS as tab (tab.id)}
-              <button
-                type="button"
-                onclick={() => studio.setTab(tab.id)}
-                class="h-7 px-3 rounded-md text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-                style={studio.activeTab === tab.id
-                  ? 'background: var(--accent-soft); color: var(--accent);'
-                  : 'color: var(--muted);'}
-              >
-                {tab.label}
-              </button>
-            {/each}
+            {#if studio.activeTab === 'sql'}
+              <div class="flex items-center gap-2 px-1 text-xs font-semibold" style="color: var(--text);">
+                <span style="color: var(--accent);"><Icon name="sql" size={14} /></span>
+                <span>SQL Console</span>
+              </div>
+            {:else}
+              {#each TABS as tab (tab.id)}
+                <button
+                  type="button"
+                  onclick={() => studio.setTab(tab.id)}
+                  class="h-7 px-3 rounded-md text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                  style={studio.activeTab === tab.id
+                    ? 'background: var(--accent-soft); color: var(--accent);'
+                    : 'color: var(--muted);'}
+                >
+                  {tab.label}
+                </button>
+              {/each}
+            {/if}
           </div>
 
-          {#if studio.activeTable}
+          {#if studio.activeTable && studio.activeTab !== 'sql'}
             <div class="hidden sm:flex items-center gap-2 text-xs truncate shrink-0" style="color: var(--muted);">
               <Icon name={studio.activeObjectKind === 'view' ? 'view' : 'table'} size={13} />
               <span class="font-semibold truncate" style="color: var(--text);">
