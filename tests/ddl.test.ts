@@ -1,0 +1,582 @@
+import { describe, it, beforeEach, afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import {
+  createTable,
+  alterTable,
+  dropObject,
+  createIndex,
+  dropIndex,
+  createView,
+} from '../src/server/ddl.js';
+import { getSchemaSnapshot, getTableSchema } from '../src/server/introspect.js';
+import { HttpError } from '../src/server/db-registry.js';
+
+describe('ddl engine', () => {
+  let db: DatabaseSync;
+
+  beforeEach(() => {
+    db = new DatabaseSync(':memory:');
+    db.exec('PRAGMA foreign_keys = ON;');
+  });
+
+  afterEach(() => {
+    db.close();
+  });
+
+  describe('createTable', () => {
+    it('creates a table with STRICT, PRIMARY KEY, AUTOINCREMENT, DEFAULT, CHECK, and FOREIGN KEY ON DELETE CASCADE', () => {
+      const parentRes = createTable(db, {
+        name: 'orgs',
+        strict: true,
+        columns: [
+          { name: 'id', type: 'INTEGER', pk: true, autoincrement: true },
+          { name: 'slug', type: 'TEXT', notnull: true, unique: true },
+          { name: 'created_at', type: 'TEXT', notnull: true, dfltValue: 'CURRENT_TIMESTAMP' },
+        ],
+      });
+      assert.equal(parentRes.executed, true);
+      assert.match(parentRes.sql, /"id" INTEGER PRIMARY KEY AUTOINCREMENT/);
+      assert.match(parentRes.sql, /"slug" TEXT NOT NULL UNIQUE/);
+      assert.match(parentRes.sql, /DEFAULT CURRENT_TIMESTAMP/);
+      assert.match(parentRes.sql, /STRICT/);
+
+      const childRes = createTable(db, {
+        name: 'members',
+        strict: true,
+        columns: [
+          { name: 'id', type: 'INTEGER', pk: true, autoincrement: true },
+          {
+            name: 'org_id',
+            type: 'INTEGER',
+            notnull: true,
+            references: {
+              table: 'orgs',
+              column: 'id',
+              onDelete: 'CASCADE',
+              onUpdate: 'NO ACTION',
+            },
+          },
+          { name: 'role', type: 'TEXT', notnull: true, dfltValue: "'member'" },
+          { name: 'score', type: 'INTEGER', notnull: true, dfltValue: '0', check: 'score >= 0' },
+          { name: 'updated_at', type: 'TEXT', dfltValue: "datetime('now')" },
+        ],
+        checks: ['length(role) > 0'],
+      });
+      assert.equal(childRes.executed, true);
+      assert.match(childRes.sql, /REFERENCES "orgs"\("id"\) ON UPDATE NO ACTION ON DELETE CASCADE/);
+      assert.match(childRes.sql, /DEFAULT 'member'/);
+      assert.match(childRes.sql, /DEFAULT \(datetime\('now'\)\)/);
+      assert.match(childRes.sql, /CHECK \(score >= 0\)/);
+      assert.match(childRes.sql, /CHECK \(length\(role\) > 0\)/);
+
+      const schema = getTableSchema(db, 'members');
+      assert.equal(schema.strict, true);
+      assert.equal(schema.withoutRowid, false);
+      assert.equal(schema.foreignKeys.length, 1);
+      assert.equal(schema.foreignKeys[0].table, 'orgs');
+      assert.equal(schema.foreignKeys[0].onDelete, 'CASCADE');
+
+      // Verify CASCADE works
+      db.exec(`
+        INSERT INTO orgs (slug) VALUES ('acme');
+        INSERT INTO members (org_id) VALUES (1);
+      `);
+      assert.equal(db.prepare('SELECT role, score FROM members').get()?.role, 'member');
+      db.exec(`DELETE FROM orgs WHERE id = 1;`);
+      assert.equal(db.prepare('SELECT COUNT(*) AS cnt FROM members').get()?.cnt, 0);
+    });
+
+    it('creates a WITHOUT ROWID table with composite primary key', () => {
+      const res = createTable(db, {
+        name: 'kv_pairs',
+        withoutRowid: true,
+        strict: true,
+        columns: [
+          { name: 'ns', type: 'TEXT', pk: true, notnull: true },
+          { name: 'k', type: 'TEXT', pk: true, notnull: true },
+          { name: 'v', type: 'BLOB' },
+        ],
+      });
+      assert.equal(res.executed, true);
+      assert.match(res.sql, /PRIMARY KEY \("ns", "k"\)/);
+      assert.match(res.sql, /WITHOUT ROWID/);
+      assert.match(res.sql, /STRICT/);
+
+      const schema = getTableSchema(db, 'kv_pairs');
+      assert.equal(schema.withoutRowid, true);
+      assert.equal(schema.strict, true);
+      assert.deepEqual(
+        schema.columns.filter((c) => c.pk > 0).map((c) => c.name),
+        ['ns', 'k'],
+      );
+    });
+
+    it('respects preview: true without mutating database', () => {
+      const res = createTable(
+        db,
+        {
+          name: 'preview_only',
+          columns: [{ name: 'id', type: 'INTEGER', pk: true }],
+        },
+        true,
+      );
+      assert.equal(res.executed, false);
+      assert.match(res.sql, /CREATE TABLE "preview_only"/);
+      assert.equal(getSchemaSnapshot(db).tables.length, 0);
+    });
+
+    it('rejects invalid AUTOINCREMENT usage', () => {
+      assert.throws(
+        () =>
+          createTable(db, {
+            name: 'bad_auto',
+            columns: [{ name: 'id', type: 'TEXT', pk: true, autoincrement: true }],
+          }),
+        (err: unknown) => err instanceof HttpError && err.status === 400,
+      );
+
+      assert.throws(
+        () =>
+          createTable(db, {
+            name: 'bad_auto_without_rowid',
+            withoutRowid: true,
+            columns: [{ name: 'id', type: 'INTEGER', pk: true, autoincrement: true }],
+          }),
+        (err: unknown) => err instanceof HttpError && err.status === 400,
+      );
+
+      assert.throws(
+        () =>
+          createTable(db, {
+            name: 'bad_auto_composite',
+            columns: [
+              { name: 'a', type: 'INTEGER', pk: true, autoincrement: true },
+              { name: 'b', type: 'INTEGER', pk: true },
+            ],
+          }),
+        (err: unknown) => err instanceof HttpError && err.status === 400,
+      );
+    });
+  });
+
+  describe('alterTable native fast path', () => {
+    beforeEach(() => {
+      db.exec(`
+        CREATE TABLE users (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          username TEXT NOT NULL,
+          bio TEXT
+        );
+        INSERT INTO users (username, bio) VALUES ('alice', 'hi');
+      `);
+    });
+
+    it('uses native ALTER TABLE for renameTable, addColumn, renameColumn, and simple dropColumn (rebuilt: false)', () => {
+      const addRes = alterTable(db, 'users', {
+        action: 'addColumn',
+        column: { name: 'age', type: 'INTEGER', notnull: true, dfltValue: '18' },
+      });
+      assert.equal(addRes.executed, true);
+      assert.equal(addRes.rebuilt, false);
+      assert.match(addRes.sql, /ALTER TABLE "users" ADD COLUMN "age" INTEGER NOT NULL DEFAULT 18/);
+
+      const renameColRes = alterTable(db, 'users', {
+        action: 'renameColumn',
+        oldName: 'username',
+        newName: 'handle',
+      });
+      assert.equal(renameColRes.executed, true);
+      assert.equal(renameColRes.rebuilt, false);
+      assert.match(renameColRes.sql, /ALTER TABLE "users" RENAME COLUMN "username" TO "handle"/);
+
+      const dropColRes = alterTable(db, 'users', {
+        action: 'dropColumn',
+        columnName: 'bio',
+      });
+      assert.equal(dropColRes.executed, true);
+      assert.equal(dropColRes.rebuilt, false);
+      assert.match(dropColRes.sql, /ALTER TABLE "users" DROP COLUMN "bio"/);
+
+      const renameTableRes = alterTable(db, 'users', {
+        action: 'renameTable',
+        newName: 'accounts',
+      });
+      assert.equal(renameTableRes.executed, true);
+      assert.equal(renameTableRes.rebuilt, false);
+      assert.match(renameTableRes.sql, /ALTER TABLE "users" RENAME TO "accounts"/);
+
+      const row = db.prepare('SELECT id, handle, age FROM accounts').get() as {
+        id: number;
+        handle: string;
+        age: number;
+      };
+      assert.deepEqual({ ...row }, { id: 1, handle: 'alice', age: 18 });
+    });
+
+    it('supports preview: true on native alterTable without mutating DB', () => {
+      const res = alterTable(
+        db,
+        'users',
+        { action: 'renameTable', newName: 'accounts' },
+        true,
+      );
+      assert.equal(res.executed, false);
+      assert.equal(res.rebuilt, false);
+      assert.match(res.sql, /RENAME TO "accounts"/);
+      assert.equal(getTableSchema(db, 'users').name, 'users');
+    });
+  });
+
+  describe('alterTable 12-step safe rebuild', () => {
+    it('rebuilds table when changing column type/notnull/default/FK, preserving rows, user indexes, and triggers', () => {
+      db.exec(`
+        CREATE TABLE categories (
+          id INTEGER PRIMARY KEY,
+          name TEXT NOT NULL
+        );
+        INSERT INTO categories (id, name) VALUES (1, 'Books'), (2, 'Music');
+
+        CREATE TABLE audit_log (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          msg TEXT NOT NULL
+        );
+
+        CREATE TABLE products (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          sku TEXT NOT NULL UNIQUE,
+          title TEXT NOT NULL,
+          price TEXT NOT NULL DEFAULT '0',
+          category_id INTEGER REFERENCES categories(id),
+          notes TEXT
+        ) STRICT;
+
+        CREATE INDEX idx_products_title ON products(title);
+        CREATE INDEX idx_products_cat_price ON products(category_id, price) WHERE notes IS NOT NULL;
+
+        CREATE TRIGGER trg_products_after_insert
+        AFTER INSERT ON products
+        BEGIN
+          INSERT INTO audit_log (msg) VALUES ('added:' || NEW.sku);
+        END;
+
+        INSERT INTO products (sku, title, price, category_id, notes)
+        VALUES ('SKU-1', 'Novel', '12', 1, 'hardcover'),
+               ('SKU-2', 'Album', '9', 2, NULL);
+      `);
+
+      const res = alterTable(db, 'products', {
+        action: 'rebuild',
+        columns: [
+          { name: 'id', type: 'INTEGER', pk: true, autoincrement: true },
+          { name: 'sku', type: 'TEXT', notnull: true, unique: true },
+          { name: 'title', type: 'TEXT', notnull: true },
+          { name: 'price', type: 'INTEGER', notnull: true, dfltValue: '0' },
+          {
+            name: 'category_id',
+            type: 'INTEGER',
+            notnull: true,
+            references: { table: 'categories', column: 'id', onDelete: 'CASCADE' },
+          },
+          { name: 'notes', type: 'TEXT' },
+        ],
+      });
+
+      assert.equal(res.executed, true);
+      assert.equal(res.rebuilt, true);
+      assert.match(res.sql, /PRAGMA foreign_keys = OFF/);
+      assert.match(res.sql, /__sqlite_studio_tmp_/);
+      assert.match(res.sql, /PRAGMA foreign_key_check/);
+      assert.match(res.sql, /PRAGMA foreign_keys = ON/);
+
+      const schema = getTableSchema(db, 'products');
+      assert.equal(schema.strict, true);
+      assert.equal(schema.rowCount, 2);
+      assert.equal(schema.columns.find((c) => c.name === 'price')?.type, 'INTEGER');
+      assert.equal(schema.columns.find((c) => c.name === 'category_id')?.notnull, true);
+      assert.equal(schema.foreignKeys[0]?.onDelete, 'CASCADE');
+
+      // User indexes preserved (sqlite_autoindex not duplicated as manual CREATE INDEX)
+      const userIndexes = schema.indexes.filter((idx) => idx.sql !== null).map((idx) => idx.name);
+      assert.deepEqual(userIndexes.sort(), ['idx_products_cat_price', 'idx_products_title']);
+
+      // Trigger preserved and still works
+      assert.equal(schema.triggers.length, 1);
+      assert.equal(schema.triggers[0].name, 'trg_products_after_insert');
+
+      db.exec(`INSERT INTO products (sku, title, price, category_id) VALUES ('SKU-3', 'Poster', 5, 1)`);
+      const logs = db.prepare('SELECT msg FROM audit_log ORDER BY id').all() as Array<{ msg: string }>;
+      assert.deepEqual(
+        logs.map((l) => l.msg),
+        ['added:SKU-1', 'added:SKU-2', 'added:SKU-3'],
+      );
+
+      // Existing rows preserved with cast/data intact
+      const rows = db.prepare('SELECT id, sku, price, category_id FROM products ORDER BY id').all();
+      assert.equal(rows.length, 3);
+      assert.equal(rows[0].price, 12);
+
+      // PRAGMA foreign_keys restored to 1
+      const fkRow = db.prepare('PRAGMA foreign_keys').get() as { foreign_keys: number };
+      assert.equal(Number(fkRow.foreign_keys), 1);
+    });
+
+    it('rebuilds automatically when dropping a PK or indexed column, omitting dropped-column indexes while keeping others', () => {
+      db.exec(`
+        CREATE TABLE events (
+          tenant_id INTEGER NOT NULL,
+          event_id INTEGER NOT NULL,
+          kind TEXT NOT NULL,
+          payload TEXT,
+          PRIMARY KEY (tenant_id, event_id)
+        ) WITHOUT ROWID;
+
+        CREATE INDEX idx_events_kind ON events(kind);
+        CREATE INDEX idx_events_kind_payload ON events(kind, payload);
+
+        INSERT INTO events (tenant_id, event_id, kind, payload)
+        VALUES (1, 100, 'click', 'btn'), (1, 101, 'view', 'home');
+      `);
+
+      const res = alterTable(db, 'events', {
+        action: 'dropColumn',
+        columnName: 'kind',
+      });
+
+      assert.equal(res.executed, true);
+      assert.equal(res.rebuilt, true);
+
+      const schema = getTableSchema(db, 'events');
+      assert.equal(schema.withoutRowid, true);
+      assert.deepEqual(
+        schema.columns.map((c) => c.name),
+        ['tenant_id', 'event_id', 'payload'],
+      );
+      // Both indexes referenced `kind`, so both must be omitted cleanly
+      assert.equal(schema.indexes.filter((i) => i.sql !== null).length, 0);
+      assert.equal(schema.rowCount, 2);
+
+      // Also test dropping a PK column on a WITHOUT ROWID table when a remaining PK column exists
+      const res2 = alterTable(db, 'events', {
+        action: 'dropColumn',
+        columnName: 'tenant_id',
+      });
+      assert.equal(res2.rebuilt, true);
+      const schema2 = getTableSchema(db, 'events');
+      assert.equal(schema2.withoutRowid, true);
+      assert.deepEqual(
+        schema2.columns.map((c) => c.name),
+        ['event_id', 'payload'],
+      );
+      assert.equal(schema2.rowCount, 2);
+    });
+
+    it('supports preview: true on rebuild without mutating database', () => {
+      db.exec(`
+        CREATE TABLE t (id INTEGER PRIMARY KEY, val TEXT);
+        INSERT INTO t VALUES (1, 'a');
+      `);
+
+      const res = alterTable(
+        db,
+        't',
+        {
+          action: 'rebuild',
+          columns: [
+            { name: 'id', type: 'INTEGER', pk: true },
+            { name: 'val', type: 'TEXT', notnull: true },
+          ],
+        },
+        true,
+      );
+
+      assert.equal(res.executed, false);
+      assert.equal(res.rebuilt, true);
+      assert.match(res.sql, /CREATE TABLE "__sqlite_studio_tmp_/);
+      const schema = getTableSchema(db, 't');
+      assert.equal(schema.columns[1].notnull, false);
+      assert.equal(schema.rowCount, 1);
+    });
+
+    it('rewrites table and column renames in indexes and triggers during rebuild', () => {
+      db.exec(`
+        CREATE TABLE log_sink (msg TEXT);
+        CREATE TABLE old_docs (
+          id INTEGER PRIMARY KEY,
+          title TEXT NOT NULL
+        );
+        CREATE INDEX idx_docs_title_lower ON old_docs(lower(title));
+        CREATE TRIGGER trg_docs_insert AFTER INSERT ON old_docs
+        BEGIN
+          INSERT INTO log_sink (msg) VALUES (NEW.title);
+        END;
+        INSERT INTO old_docs (id, title) VALUES (1, 'Hello');
+      `);
+
+      const res = alterTable(db, 'old_docs', {
+        action: 'rebuild',
+        newName: 'docs',
+        columns: [
+          { name: 'id', type: 'INTEGER', pk: true },
+          { name: 'heading', originalName: 'title', type: 'TEXT', notnull: true },
+        ],
+      });
+      assert.equal(res.rebuilt, true);
+      assert.equal(res.executed, true);
+
+      const schema = getTableSchema(db, 'docs');
+      assert.equal(schema.indexes.filter((i) => i.sql !== null).length, 1);
+      assert.equal(schema.triggers.length, 1);
+
+      db.exec(`INSERT INTO docs (id, heading) VALUES (2, 'World')`);
+      const msgs = db.prepare('SELECT msg FROM log_sink').all() as Array<{ msg: string }>;
+      assert.deepEqual(
+        msgs.map((m) => m.msg),
+        ['Hello', 'World'],
+      );
+    });
+
+    it('rolls back completely when setting NOT NULL on a column containing NULL and restores PRAGMA foreign_keys = 1', () => {
+      db.exec(`
+        CREATE TABLE contacts (
+          id INTEGER PRIMARY KEY,
+          email TEXT
+        );
+        INSERT INTO contacts (id, email) VALUES (1, 'a@b.com'), (2, NULL);
+      `);
+
+      assert.throws(() =>
+        alterTable(db, 'contacts', {
+          action: 'rebuild',
+          columns: [
+            { name: 'id', type: 'INTEGER', pk: true },
+            { name: 'email', type: 'TEXT', notnull: true },
+          ],
+        }),
+      );
+
+      // Original table, data, and PRAGMA foreign_keys = 1 must be intact
+      const schema = getTableSchema(db, 'contacts');
+      assert.equal(schema.columns[1].notnull, false);
+      assert.equal(schema.rowCount, 2);
+      const rows = db.prepare('SELECT id, email FROM contacts ORDER BY id').all();
+      assert.equal(rows.length, 2);
+      assert.equal(rows[1].email, null);
+
+      const fkRow = db.prepare('PRAGMA foreign_keys').get() as { foreign_keys: number };
+      assert.equal(Number(fkRow.foreign_keys), 1);
+      // No leftover temp tables
+      assert.equal(getSchemaSnapshot(db).tables.map((t) => t.name).length, 1);
+    });
+
+    it('rolls back completely when PRAGMA foreign_key_check detects a violation and restores PRAGMA foreign_keys = 1', () => {
+      db.exec(`
+        PRAGMA foreign_keys = OFF;
+        CREATE TABLE parents (id INTEGER PRIMARY KEY);
+        CREATE TABLE children (
+          id INTEGER PRIMARY KEY,
+          parent_id INTEGER REFERENCES parents(id)
+        );
+        INSERT INTO parents (id) VALUES (1);
+        INSERT INTO children (id, parent_id) VALUES (10, 999);
+        PRAGMA foreign_keys = ON;
+      `);
+
+      assert.throws(
+        () =>
+          alterTable(db, 'children', {
+            action: 'rebuild',
+            columns: [
+              { name: 'id', type: 'INTEGER', pk: true },
+              {
+                name: 'parent_id',
+                type: 'INTEGER',
+                notnull: true,
+                references: { table: 'parents', column: 'id' },
+              },
+            ],
+          }),
+        (err: unknown) => err instanceof HttpError && err.code === 'FOREIGN_KEY_VIOLATION',
+      );
+
+      const schema = getTableSchema(db, 'children');
+      assert.equal(schema.columns[1].notnull, false);
+      assert.equal(schema.rowCount, 1);
+
+      const fkRow = db.prepare('PRAGMA foreign_keys').get() as { foreign_keys: number };
+      assert.equal(Number(fkRow.foreign_keys), 1);
+    });
+  });
+
+  describe('indexes, views, and dropObject', () => {
+    beforeEach(() => {
+      db.exec(`
+        CREATE TABLE items (
+          id INTEGER PRIMARY KEY,
+          name TEXT NOT NULL,
+          active INTEGER NOT NULL DEFAULT 1
+        );
+        INSERT INTO items (id, name, active) VALUES (1, 'Alpha', 1), (2, 'Beta', 0);
+      `);
+    });
+
+    it('creates and drops indexes including UNIQUE and WHERE partial indexes', () => {
+      const idxRes = createIndex(db, {
+        name: 'idx_items_active_name',
+        table: 'items',
+        columns: ['name'],
+        unique: true,
+        where: 'active = 1',
+      });
+      assert.match(
+        idxRes.sql,
+        /CREATE UNIQUE INDEX "idx_items_active_name" ON "items" \("name"\) WHERE active = 1/,
+      );
+
+      let schema = getTableSchema(db, 'items');
+      assert.ok(schema.indexes.some((i) => i.name === 'idx_items_active_name' && i.unique && i.partial));
+
+      const dropRes = dropIndex(db, 'idx_items_active_name');
+      assert.match(dropRes.sql, /DROP INDEX "idx_items_active_name"/);
+
+      schema = getTableSchema(db, 'items');
+      assert.ok(!schema.indexes.some((i) => i.name === 'idx_items_active_name'));
+    });
+
+    it('creates, replaces, and drops views and tables via createView and dropObject', () => {
+      const v1 = createView(db, {
+        name: 'active_items',
+        selectSql: 'SELECT id, name FROM items WHERE active = 1;',
+      });
+      assert.match(v1.sql, /CREATE VIEW "active_items" AS SELECT id, name FROM items WHERE active = 1/);
+      assert.equal(db.prepare('SELECT COUNT(*) AS cnt FROM active_items').get()?.cnt, 1);
+
+      const v2 = createView(db, {
+        name: 'active_items',
+        selectSql: 'SELECT id, name FROM items',
+        replace: true,
+      });
+      assert.match(v2.sql, /DROP VIEW IF EXISTS "active_items"/);
+      assert.match(v2.sql, /CREATE VIEW "active_items" AS SELECT id, name FROM items/);
+      assert.equal(db.prepare('SELECT COUNT(*) AS cnt FROM active_items').get()?.cnt, 2);
+
+      // Failed replace preserves existing view
+      assert.throws(() =>
+        createView(db, {
+          name: 'active_items',
+          selectSql: 'SELECT * FROM (',
+          replace: true,
+        }),
+      );
+      assert.equal(db.prepare('SELECT COUNT(*) AS cnt FROM active_items').get()?.cnt, 2);
+
+      const dropViewRes = dropObject(db, 'view', 'active_items');
+      assert.match(dropViewRes.sql, /DROP VIEW "active_items"/);
+      assert.equal(getSchemaSnapshot(db).views.length, 0);
+
+      const dropTableRes = dropObject(db, 'table', 'items');
+      assert.match(dropTableRes.sql, /DROP TABLE "items"/);
+      assert.equal(getSchemaSnapshot(db).tables.length, 0);
+    });
+  });
+});
