@@ -144,8 +144,8 @@ describe('E2E smoke test (compiled dist/cli + dist/client)', () => {
     assert.equal(htmlRes.status, 200);
     const html = await htmlRes.text();
     assert.match(html, /<div id="app"><\/div>/);
-    const scriptMatch = /src="(\/assets\/[^"]+\.js)"/.exec(html);
-    const cssMatch = /href="(\/assets\/[^"]+\.css)"/.exec(html);
+    const scriptMatch = /src="(?:\.)?(\/assets\/[^"]+\.js)"/.exec(html);
+    const cssMatch = /href="(?:\.)?(\/assets\/[^"]+\.css)"/.exec(html);
     assert.ok(scriptMatch, 'Expected built JS asset link in index.html');
     assert.ok(cssMatch, 'Expected built CSS asset link in index.html');
 

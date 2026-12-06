@@ -2,6 +2,14 @@
   import { studio } from '../lib/state.svelte.js';
   import Icon from './Icon.svelte';
 
+  let {
+    open = false,
+    onClose,
+  }: {
+    open?: boolean;
+    onClose?: () => void;
+  } = $props();
+
   let filterText = $state('');
   let expanded = $state<Record<string, boolean>>({});
 
@@ -30,8 +38,16 @@
   }
 </script>
 
+{#if open}
+  <div
+    class="md:hidden fixed inset-0 top-12 z-30 bg-black/45"
+    onclick={() => onClose?.()}
+    aria-hidden="true"
+  ></div>
+{/if}
+
 <aside
-  class="w-64 shrink-0 border-r flex flex-col min-h-0 select-none"
+  class="{open ? 'fixed inset-y-0 top-12 left-0 z-40 flex shadow-2xl' : 'hidden'} md:static md:flex md:shadow-none w-64 shrink-0 border-r flex-col min-h-0 select-none"
   style="background: var(--surface); border-color: var(--border);"
 >
   <div class="p-2.5 border-b" style="border-color: var(--border);">
@@ -93,11 +109,15 @@
               <div
                 role="button"
                 tabindex="0"
-                onclick={() => studio.selectObject(table.name, 'table')}
+                onclick={() => {
+                  studio.selectObject(table.name, 'table');
+                  onClose?.();
+                }}
                 onkeydown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
                     studio.selectObject(table.name, 'table');
+                    onClose?.();
                   }
                 }}
                 class="group flex items-center gap-1.5 px-1.5 py-1.5 rounded-md text-xs cursor-pointer transition-colors"
@@ -183,11 +203,15 @@
               <div
                 role="button"
                 tabindex="0"
-                onclick={() => studio.selectObject(view.name, 'view')}
+                onclick={() => {
+                  studio.selectObject(view.name, 'view');
+                  onClose?.();
+                }}
                 onkeydown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
                     studio.selectObject(view.name, 'view');
+                    onClose?.();
                   }
                 }}
                 class="flex items-center gap-1.5 px-1.5 py-1.5 rounded-md text-xs cursor-pointer transition-colors"

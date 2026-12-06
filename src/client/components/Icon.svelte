@@ -23,7 +23,8 @@
     | 'edit'
     | 'info'
     | 'play'
-    | 'code';
+    | 'code'
+    | 'menu';
 
   let {
     name,
@@ -103,5 +104,7 @@
     <path d="M8 7.2v4M8 5h.01" />
   {:else if name === 'play'}
     <path d="M4.5 3l8 5-8 5V3z" fill="currentColor" />
+  {:else if name === 'menu'}
+    <path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11" />
   {/if}
 </svg>

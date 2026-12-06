@@ -634,7 +634,7 @@
         type="button"
         disabled={!canMutate}
         onclick={openAddRowModal}
-        class="h-8 px-2.5 rounded-md text-xs font-medium flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
+        class="h-8 px-2.5 rounded-md text-xs font-medium whitespace-nowrap flex items-center gap-1.5 cursor-pointer disabled:opacity-40 shrink-0"
         style="background: var(--accent); color: var(--accent-fg);"
       >
         <Icon name="plus" size={13} />
@@ -642,11 +642,11 @@
       </button>
 
       {#if studio.activeTable}
-        <div class="relative">
+        <div class="relative shrink-0">
           <button
             type="button"
             onclick={() => (exportMenuOpen = !exportMenuOpen)}
-            class="h-8 px-2.5 rounded-md border text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+            class="h-8 px-2.5 rounded-md border text-xs font-medium whitespace-nowrap flex items-center gap-1.5 cursor-pointer"
             style="background: var(--surface-2); border-color: var(--border); color: var(--text);"
           >
             <Icon name="download" size={13} />

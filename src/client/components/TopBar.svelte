@@ -2,6 +2,12 @@
   import { studio } from '../lib/state.svelte.js';
   import Icon from './Icon.svelte';
 
+  let {
+    onToggleSidebar,
+  }: {
+    onToggleSidebar?: () => void;
+  } = $props();
+
   let dbPopoverOpen = $state(false);
   let dbAction = $state<'open' | 'create'>('open');
   let dbPathInput = $state('');
@@ -33,10 +39,23 @@
 </script>
 
 <header
-  class="h-12 shrink-0 flex items-center justify-between gap-3 px-3 border-b"
+  class="h-12 shrink-0 flex items-center justify-between gap-2 px-3 border-b"
   style="background: var(--surface); border-color: var(--border);"
 >
-  <div class="flex items-center gap-3 min-w-0">
+  <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+    {#if studio.meta?.activePath && onToggleSidebar}
+      <button
+        type="button"
+        onclick={onToggleSidebar}
+        class="md:hidden w-8 h-8 rounded-md border flex items-center justify-center shrink-0 cursor-pointer"
+        style="background: var(--surface-2); border-color: var(--border); color: var(--text);"
+        aria-label="Toggle schema sidebar"
+        title="Toggle schema sidebar"
+      >
+        <Icon name="menu" size={15} />
+      </button>
+    {/if}
+
     <div class="flex items-center gap-2 font-semibold text-sm tracking-tight shrink-0">
       <span
         class="w-7 h-7 rounded-md flex items-center justify-center"
@@ -44,7 +63,7 @@
       >
         <Icon name="database" size={16} />
       </span>
-      <span>SQLite Studio</span>
+      <span class="hidden sm:inline">SQLite Studio</span>
     </div>
 
     {#if studio.meta}
@@ -54,7 +73,7 @@
             aria-label="Active database"
             value={studio.meta.activePath ?? ''}
             onchange={handleSwitch}
-            class="h-8 px-2.5 rounded-md border text-xs font-medium max-w-64 truncate outline-none"
+            class="h-8 px-2 sm:px-2.5 rounded-md border text-xs font-medium min-w-0 max-w-36 sm:max-w-64 truncate outline-none"
             style="background: var(--surface-2); border-color: var(--border); color: var(--text);"
           >
             {#each studio.meta.databases as db (db.path)}
@@ -63,24 +82,25 @@
           </select>
         {/if}
 
-        <div class="relative">
+        <div class="relative shrink-0">
           <button
             type="button"
             onclick={() => {
               dbPopoverOpen = !dbPopoverOpen;
               dbErr = null;
             }}
-            class="h-8 px-2.5 rounded-md border text-xs font-medium flex items-center gap-1.5 hover:opacity-90 cursor-pointer"
+            class="h-8 px-2 sm:px-2.5 rounded-md border text-xs font-medium whitespace-nowrap flex items-center gap-1.5 hover:opacity-90 cursor-pointer"
             style="background: var(--surface-2); border-color: var(--border); color: var(--text);"
             title="Open or create a database file"
+            aria-label="Open or create a database file"
           >
             <Icon name="plus" size={13} />
-            <span>Open / New</span>
+            <span class="hidden sm:inline">Open / New</span>
           </button>
 
           {#if dbPopoverOpen}
             <div
-              class="absolute left-0 top-10 z-50 w-80 p-3 rounded-lg border shadow-xl"
+              class="fixed sm:absolute left-3 right-3 sm:left-0 sm:right-auto top-13 sm:top-10 z-50 sm:w-80 p-3 rounded-lg border shadow-xl"
               style="background: var(--surface); border-color: var(--border);"
             >
               <form onsubmit={submitDbAction} class="space-y-2.5">

@@ -14,6 +14,7 @@
   let welcomePath = $state('');
   let welcomeSubmitting = $state(false);
   let welcomeError = $state<string | null>(null);
+  let sidebarOpen = $state(false);
 
   const TABS: Array<{ id: StudioTab; label: string }> = [
     { id: 'data', label: 'Data' },
@@ -45,7 +46,7 @@
 </script>
 
 <div class="h-full flex flex-col overflow-hidden">
-  <TopBar />
+  <TopBar onToggleSidebar={() => (sidebarOpen = !sidebarOpen)} />
 
   {#if studio.loading && !studio.meta}
     <div class="flex-1 flex items-center justify-center text-sm" style="color: var(--muted);">
@@ -140,7 +141,7 @@
     </main>
   {:else}
     <div class="flex-1 flex min-h-0 overflow-hidden">
-      <Sidebar />
+      <Sidebar open={sidebarOpen} onClose={() => (sidebarOpen = false)} />
 
       <main class="flex-1 flex flex-col min-w-0 min-h-0">
         <!-- Tab Bar -->
@@ -148,12 +149,12 @@
           class="h-10 px-3 border-b flex items-center justify-between gap-3 shrink-0"
           style="background: var(--surface); border-color: var(--border);"
         >
-          <div class="flex items-center gap-1">
+          <div class="flex items-center gap-1 overflow-x-auto no-scrollbar min-w-0">
             {#each TABS as tab (tab.id)}
               <button
                 type="button"
                 onclick={() => studio.setTab(tab.id)}
-                class="h-7 px-3 rounded-md text-xs font-medium cursor-pointer transition-colors"
+                class="h-7 px-3 rounded-md text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                 style={studio.activeTab === tab.id
                   ? 'background: var(--accent-soft); color: var(--accent);'
                   : 'color: var(--muted);'}
@@ -164,7 +165,7 @@
           </div>
 
           {#if studio.activeTable}
-            <div class="flex items-center gap-2 text-xs truncate" style="color: var(--muted);">
+            <div class="hidden sm:flex items-center gap-2 text-xs truncate shrink-0" style="color: var(--muted);">
               <Icon name={studio.activeObjectKind === 'view' ? 'view' : 'table'} size={13} />
               <span class="font-semibold truncate" style="color: var(--text);">
                 {studio.activeTable}
