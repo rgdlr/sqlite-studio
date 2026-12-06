@@ -216,6 +216,8 @@ interface CreateTableSqlOptions {
   strict?: boolean;
   checks?: string[];
   extraConstraints?: string[];
+  pkOrder?: Map<string, number>;
+  rawColumnDefs?: Map<string, string>;
 }
 
 function buildCreateTableSql(opts: CreateTableSqlOptions): string {
@@ -235,6 +237,13 @@ function buildCreateTableSql(opts: CreateTableSqlOptions): string {
   }
 
   const pkCols = opts.columns.filter((c) => Boolean(c.pk));
+  if (opts.pkOrder && pkCols.length > 1) {
+    pkCols.sort((a, b) => {
+      const oa = opts.pkOrder!.get(a.name.trim().toLowerCase()) ?? Number.MAX_SAFE_INTEGER;
+      const ob = opts.pkOrder!.get(b.name.trim().toLowerCase()) ?? Number.MAX_SAFE_INTEGER;
+      return oa - ob;
+    });
+  }
   const autoincCols = opts.columns.filter((c) => Boolean(c.autoincrement));
 
   if (autoincCols.length > 0) {
@@ -266,12 +275,16 @@ function buildCreateTableSql(opts: CreateTableSqlOptions): string {
   }
 
   const singlePkCol = pkCols.length === 1 ? pkCols[0] : null;
-  const definitions: string[] = opts.columns.map((col) =>
-    buildColumnDefinition(col, {
+  const definitions: string[] = opts.columns.map((col) => {
+    const rawDef = opts.rawColumnDefs?.get(col.name.trim().toLowerCase());
+    if (rawDef) {
+      return rawDef;
+    }
+    return buildColumnDefinition(col, {
       inlinePk: singlePkCol === col,
       inlineAutoinc: singlePkCol === col && Boolean(col.autoincrement),
-    }),
-  );
+    });
+  });
 
   if (pkCols.length > 1) {
     const pkList = pkCols.map((c) => quoteIdent(c.name.trim())).join(', ');
@@ -529,22 +542,9 @@ function rewriteTriggerSql(
           newTable !== oldTable
         ) {
           out = quoteIdent(newTable);
-        } else if (
-          inUpdateOf &&
-          (tok.kind === 'word' || tok.kind === 'ident') &&
-          tok.identValue
-        ) {
-          const mapped = colRenames.get(tok.identValue.toLowerCase());
-          if (mapped) {
-            out = quoteIdent(mapped);
-          }
-        }
       } else if (
+        inUpdateOf &&
         (tok.kind === 'word' || tok.kind === 'ident') &&
-        prevSig1?.kind === 'punct' &&
-        prevSig1.raw === '.' &&
-        prevSig2?.kind === 'word' &&
-        (prevSig2.raw.toUpperCase() === 'OLD' || prevSig2.raw.toUpperCase() === 'NEW') &&
         tok.identValue
       ) {
         const mapped = colRenames.get(tok.identValue.toLowerCase());
@@ -552,12 +552,162 @@ function rewriteTriggerSql(
           out = quoteIdent(mapped);
         }
       }
+    }
 
-      prevSig2 = prevSig1;
-      prevSig1 = tok;
-      return out;
-    })
-    .join('');
+    if (
+      (tok.kind === 'word' || tok.kind === 'ident') &&
+      prevSig1?.kind === 'punct' &&
+      prevSig1.raw === '.' &&
+      prevSig2?.kind === 'word' &&
+      (prevSig2.raw.toUpperCase() === 'OLD' || prevSig2.raw.toUpperCase() === 'NEW') &&
+      tok.identValue
+    ) {
+      const mapped = colRenames.get(tok.identValue.toLowerCase());
+      if (mapped) {
+        out = quoteIdent(mapped);
+      }
+    }
+
+    prevSig2 = prevSig1;
+    prevSig1 = tok;
+    return out;
+  })
+  .join('');
+}
+
+const TABLE_CONSTRAINT_KEYWORDS = new Set([
+  'CONSTRAINT',
+  'PRIMARY',
+  'UNIQUE',
+  'CHECK',
+  'FOREIGN',
+]);
+
+interface ParsedCreateTableClauses {
+  rawColumnDefs: Map<string, string>;
+  columnChecks: Map<string, string[]>;
+  tableChecks: string[];
+}
+
+function extractCheckClausesFromTokens(tokens: SqlToken[]): string[] {
+  const checks: string[] = [];
+  let depth = 0;
+  for (let i = 0; i < tokens.length; i++) {
+    const tok = tokens[i];
+    if (tok.kind === 'punct') {
+      if (tok.raw === '(') depth++;
+      else if (tok.raw === ')' && depth > 0) depth--;
+      continue;
+    }
+    if (depth === 0 && tok.kind === 'word' && tok.raw.toUpperCase() === 'CHECK') {
+      let j = i + 1;
+      while (j < tokens.length && tokens[j].kind === 'trivia') j++;
+      if (j < tokens.length && tokens[j].kind === 'punct' && tokens[j].raw === '(') {
+        let pDepth = 0;
+        let expr = '';
+        for (let k = j; k < tokens.length; k++) {
+          const inner = tokens[k];
+          expr += inner.raw;
+          if (inner.kind === 'punct') {
+            if (inner.raw === '(') pDepth++;
+            else if (inner.raw === ')') {
+              pDepth--;
+              if (pDepth === 0) {
+                i = k;
+                break;
+              }
+            }
+          }
+        }
+        if (expr.trim().length > 0) {
+          checks.push(expr.trim());
+        }
+      }
+    }
+  }
+  return checks;
+}
+
+/**
+ * Parse top-level column items and `CHECK` constraints from an existing `CREATE TABLE` DDL.
+ */
+function parseCreateTableClauses(sql: string | null): ParsedCreateTableClauses {
+  const rawColumnDefs = new Map<string, string>();
+  const columnChecks = new Map<string, string[]>();
+  const tableChecks: string[] = [];
+
+  if (!sql) {
+    return { rawColumnDefs, columnChecks, tableChecks };
+  }
+
+  const tokens = tokenizeSql(sql);
+  const openIdx = tokens.findIndex((t) => t.kind === 'punct' && t.raw === '(');
+  if (openIdx === -1) {
+    return { rawColumnDefs, columnChecks, tableChecks };
+  }
+
+  const items: SqlToken[][] = [];
+  let current: SqlToken[] = [];
+  let depth = 0;
+
+  for (let i = openIdx; i < tokens.length; i++) {
+    const tok = tokens[i];
+    if (tok.kind === 'punct' && tok.raw === '(') {
+      depth++;
+      if (depth === 1) continue;
+    } else if (tok.kind === 'punct' && tok.raw === ')') {
+      depth--;
+      if (depth === 0) {
+        if (current.some((t) => t.kind !== 'trivia')) {
+          items.push(current);
+        }
+        break;
+      }
+    } else if (depth === 1 && tok.kind === 'punct' && tok.raw === ',') {
+      if (current.some((t) => t.kind !== 'trivia')) {
+        items.push(current);
+      }
+      current = [];
+      continue;
+    }
+    if (depth >= 1) {
+      current.push(tok);
+    }
+  }
+
+  for (const itemTokens of items) {
+    const first = itemTokens.find((t) => t.kind !== 'trivia');
+    if (!first) continue;
+
+    const itemText = itemTokens.map((t) => t.raw).join('').trim();
+
+    if (first.kind === 'word' && TABLE_CONSTRAINT_KEYWORDS.has(first.raw.toUpperCase())) {
+      const upperFirst = first.raw.toUpperCase();
+      if (upperFirst === 'CHECK') {
+        tableChecks.push(itemText);
+      } else if (upperFirst === 'CONSTRAINT') {
+        const hasCheck = itemTokens.some(
+          (t, idx) =>
+            idx > 0 && t.kind === 'word' && t.raw.toUpperCase() === 'CHECK',
+        );
+        if (hasCheck) {
+          tableChecks.push(itemText);
+        }
+      }
+      continue;
+    }
+
+    if ((first.kind === 'word' || first.kind === 'ident') && first.identValue) {
+      const colLower = first.identValue.toLowerCase();
+      rawColumnDefs.set(colLower, itemText);
+      const colChecks = extractCheckClausesFromTokens(itemTokens);
+      if (colChecks.length > 0) {
+        columnChecks.set(colLower, colChecks);
+      }
+    }
+  }
+
+  return { rawColumnDefs, columnChecks, tableChecks };
 }
 
 function buildDraftFromSchema(
@@ -566,11 +716,17 @@ function buildDraftFromSchema(
 ): {
   columns: ColumnDraft[];
   extraConstraints: string[];
+  pkOrder: Map<string, number>;
+  rawColumnDefs: Map<string, string>;
 } {
   const dropLower = options.dropColumn?.toLowerCase() ?? null;
   const remainingCols = schema.columns.filter(
-    (c) => c.hidden === 0 && c.name.toLowerCase() !== dropLower,
+    (c) => (c.hidden === 0 || c.hidden === 2 || c.hidden === 3) && c.name.toLowerCase() !== dropLower,
   );
+
+  const parsedClauses = parseCreateTableClauses(schema.sql);
+  const rawColumnDefs = new Map<string, string>();
+  const pkOrder = new Map<string, number>();
 
   // Group FKs by id so single-column FKs attach to ColumnDraft and composite FKs stay table-level
   const fkGroups = new Map<number, typeof schema.foreignKeys>();
@@ -625,12 +781,34 @@ function buildDraftFromSchema(
 
   const columns: ColumnDraft[] = remainingCols.map((col) => {
     const colLower = col.name.toLowerCase();
+    if (col.pk > 0) {
+      pkOrder.set(colLower, col.pk);
+    }
+
+    if (col.hidden === 2 || col.hidden === 3) {
+      const rawGenDef = parsedClauses.rawColumnDefs.get(colLower);
+      if (rawGenDef) {
+        rawColumnDefs.set(colLower, rawGenDef);
+      }
+      return {
+        name: col.name,
+        type: col.type,
+        notnull: col.notnull,
+        pk: col.pk > 0,
+      };
+    }
+
     const fk = singleFkByCol.get(colLower);
     const isSingleIntPk =
       col.pk > 0 &&
       pkCols.length === 1 &&
       col.type.trim().toUpperCase() === 'INTEGER' &&
       hasAutoincInSql;
+
+    const colChecks = parsedClauses.columnChecks.get(colLower) ?? [];
+    for (let i = 1; i < colChecks.length; i++) {
+      extraConstraints.push(formatCheckClause(colChecks[i]));
+    }
 
     return {
       name: col.name,
@@ -640,6 +818,7 @@ function buildDraftFromSchema(
       pk: col.pk > 0,
       autoincrement: isSingleIntPk,
       unique: singleUniqueCols.has(colLower),
+      check: colChecks[0] ?? null,
       references: fk
         ? {
             table: fk.table,
@@ -651,11 +830,18 @@ function buildDraftFromSchema(
     };
   });
 
+  for (const tblCheck of parsedClauses.tableChecks) {
+    if (options.dropColumn && sqlMentionsIdentifier(tblCheck, options.dropColumn)) {
+      continue;
+    }
+    extraConstraints.push(tblCheck);
+  }
+
   if (options.appendColumn) {
     columns.push(options.appendColumn);
   }
 
-  return { columns, extraConstraints };
+  return { columns, extraConstraints, pkOrder, rawColumnDefs };
 }
 
 function executeSafeRebuild(
@@ -668,6 +854,8 @@ function executeSafeRebuild(
     strict?: boolean;
     checks?: string[];
     extraConstraints?: string[];
+    pkOrder?: Map<string, number>;
+    rawColumnDefs?: Map<string, string>;
   },
   preview: boolean,
 ): { sql: string; executed: boolean; rebuilt: true } {
@@ -683,6 +871,8 @@ function executeSafeRebuild(
     strict,
     checks: opts.checks,
     extraConstraints: opts.extraConstraints,
+    pkOrder: opts.pkOrder,
+    rawColumnDefs: opts.rawColumnDefs,
   });
 
   // Map surviving normal (non-generated) columns for INSERT INTO ... SELECT ...
@@ -918,7 +1108,12 @@ export function alterTable(
       return executeSafeRebuild(
         db,
         schema,
-        { columns: draft.columns, extraConstraints: draft.extraConstraints },
+        {
+          columns: draft.columns,
+          extraConstraints: draft.extraConstraints,
+          pkOrder: draft.pkOrder,
+          rawColumnDefs: draft.rawColumnDefs,
+        },
         preview,
       );
     }
@@ -969,7 +1164,12 @@ export function alterTable(
       return executeSafeRebuild(
         db,
         schema,
-        { columns: draft.columns, extraConstraints: draft.extraConstraints },
+        {
+          columns: draft.columns,
+          extraConstraints: draft.extraConstraints,
+          pkOrder: draft.pkOrder,
+          rawColumnDefs: draft.rawColumnDefs,
+        },
         preview,
       );
     }

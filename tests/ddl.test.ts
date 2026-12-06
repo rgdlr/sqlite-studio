@@ -436,6 +436,117 @@ describe('ddl engine', () => {
       );
     });
 
+    it('rewrites OLD.<col> and NEW.<col> inside trigger WHEN clauses during rebuild', () => {
+      db.exec(`
+        CREATE TABLE change_log (note TEXT);
+        CREATE TABLE items_when (
+          id INTEGER PRIMARY KEY,
+          status TEXT NOT NULL
+        );
+        CREATE TRIGGER trg_status_change
+        AFTER UPDATE ON items_when
+        WHEN OLD.status != NEW.status AND NEW.status = 'active'
+        BEGIN
+          INSERT INTO change_log (note) VALUES (OLD.status || '->' || NEW.status);
+        END;
+        INSERT INTO items_when (id, status) VALUES (1, 'draft');
+      `);
+
+      const res = alterTable(db, 'items_when', {
+        action: 'rebuild',
+        columns: [
+          { name: 'id', type: 'INTEGER', pk: true },
+          { name: 'state', originalName: 'status', type: 'TEXT', notnull: true },
+        ],
+      });
+      assert.equal(res.rebuilt, true);
+
+      const schema = getTableSchema(db, 'items_when');
+      assert.match(schema.triggers[0].sql ?? '', /WHEN OLD\."state" != NEW\."state" AND NEW\."state" = 'active'/);
+
+      db.exec(`UPDATE items_when SET state = 'active' WHERE id = 1`);
+      db.exec(`UPDATE items_when SET state = 'active' WHERE id = 1`);
+      const logs = db.prepare('SELECT note FROM change_log').all() as Array<{ note: string }>;
+      assert.deepEqual(
+        logs.map((l) => l.note),
+        ['draft->active'],
+      );
+    });
+
+    it('preserves column/table CHECK constraints and generated columns during dropColumn and addColumn rebuilds', () => {
+      db.exec(`
+        CREATE TABLE line_items (
+          id INTEGER PRIMARY KEY,
+          price REAL NOT NULL CHECK (price >= 0),
+          qty INTEGER NOT NULL CHECK (qty > 0),
+          total REAL GENERATED ALWAYS AS (price * qty) VIRTUAL,
+          obsolete TEXT,
+          CONSTRAINT chk_cap CHECK (price * qty <= 10000),
+          CHECK (obsolete IS NULL OR length(obsolete) > 0)
+        );
+        INSERT INTO line_items (id, price, qty, obsolete) VALUES (1, 10, 2, 'note');
+      `);
+
+      // Dropping `obsolete` triggers rebuild because of CHECK and generated column;
+      // surviving CHECKs and `total` generated column must be preserved, while CHECK referencing `obsolete` is dropped
+      const dropRes = alterTable(db, 'line_items', {
+        action: 'dropColumn',
+        columnName: 'obsolete',
+      });
+      assert.equal(dropRes.rebuilt, true);
+
+      // Adding a UNIQUE column also triggers rebuild and must preserve CHECKs + generated column
+      const addRes = alterTable(db, 'line_items', {
+        action: 'addColumn',
+        column: { name: 'code', type: 'TEXT', unique: true },
+      });
+      assert.equal(addRes.rebuilt, true);
+
+      const schema = getTableSchema(db, 'line_items');
+      const totalCol = schema.columns.find((c) => c.name === 'total');
+      assert.ok(totalCol && totalCol.hidden === 2);
+
+      const row = db.prepare('SELECT id, price, qty, total FROM line_items WHERE id = 1').get() as {
+        id: number;
+        price: number;
+        qty: number;
+        total: number;
+      };
+      assert.deepEqual({ ...row }, { id: 1, price: 10, qty: 2, total: 20 });
+
+      // Column CHECK (price >= 0) still enforced
+      assert.throws(() => db.exec(`INSERT INTO line_items (id, price, qty) VALUES (2, -1, 1)`));
+      // Table CHECK (price * qty <= 10000) still enforced
+      assert.throws(() => db.exec(`INSERT INTO line_items (id, price, qty) VALUES (3, 5000, 3)`));
+    });
+
+    it('preserves composite PRIMARY KEY column order during rebuild', () => {
+      db.exec(`
+        CREATE TABLE composite_pk (
+          a TEXT NOT NULL,
+          b TEXT NOT NULL,
+          extra TEXT,
+          PRIMARY KEY (b, a)
+        ) WITHOUT ROWID;
+        INSERT INTO composite_pk (a, b, extra) VALUES ('a1', 'b1', 'x');
+      `);
+
+      // Rebuild via addColumn (unique forces 12-step rebuild)
+      const res = alterTable(db, 'composite_pk', {
+        action: 'addColumn',
+        column: { name: 'tag', type: 'TEXT', unique: true },
+      });
+      assert.equal(res.rebuilt, true);
+
+      const schema = getTableSchema(db, 'composite_pk');
+      const pkOrdered = schema.columns
+        .filter((c) => c.pk > 0)
+        .sort((x, y) => x.pk - y.pk)
+        .map((c) => c.name);
+      assert.deepEqual(pkOrdered, ['b', 'a']);
+      assert.match(schema.sql ?? '', /PRIMARY KEY \("b", "a"\)/);
+    });
+
     it('rolls back completely when setting NOT NULL on a column containing NULL and restores PRAGMA foreign_keys = 1', () => {
       db.exec(`
         CREATE TABLE contacts (
