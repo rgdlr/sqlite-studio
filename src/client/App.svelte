@@ -149,16 +149,16 @@
       <Sidebar open={sidebarOpen} onClose={() => (sidebarOpen = false)} />
 
       <main class="flex-1 flex flex-col min-w-0 min-h-0">
-        <!-- Tab Bar -->
+        <!-- Workspace Header -->
         <div
-          class="h-10 px-3 border-b flex items-center justify-between gap-2 shrink-0"
+          class="h-11 px-3 border-b flex items-center justify-between gap-2 shrink-0"
           style="background: var(--surface); border-color: var(--border);"
         >
-          <div class="flex items-center gap-1 overflow-x-auto no-scrollbar min-w-0">
+          <div class="flex items-center gap-2 min-w-0">
             <button
               type="button"
               onclick={() => (sidebarOpen = !sidebarOpen)}
-              class="md:hidden w-7 h-7 mr-1 rounded-md border flex items-center justify-center shrink-0 cursor-pointer"
+              class="md:hidden w-7 h-7 rounded-md border flex items-center justify-center shrink-0 cursor-pointer"
               style="background: var(--surface-2); border-color: var(--border); color: var(--text);"
               aria-label="Toggle schema sidebar"
               title="Toggle schema sidebar"
@@ -166,34 +166,39 @@
               <Icon name="menu" size={14} />
             </button>
             {#if studio.activeTab === 'sql' || studio.activeTab === 'info'}
-              <div class="flex items-center gap-2 px-1 text-xs font-semibold" style="color: var(--text);">
+              <div class="flex items-center gap-2 px-1 text-xs font-semibold truncate">
                 <span style="color: var(--accent);">
                   <Icon name={studio.activeTab === 'sql' ? 'sql' : 'info'} size={14} />
                 </span>
                 <span>{studio.activeTab === 'sql' ? 'SQL Console' : 'Database Info'}</span>
               </div>
-            {:else}
+            {:else if studio.activeTable}
+              <div class="flex items-center gap-2 px-1 text-xs font-semibold truncate">
+                <span style="color: var(--accent);">
+                  <Icon name={studio.activeObjectKind === 'view' ? 'view' : 'table'} size={14} />
+                </span>
+                <span class="truncate">{studio.activeTable}</span>
+              </div>
+            {/if}
+          </div>
+
+          {#if studio.activeTable && studio.activeTab !== 'sql' && studio.activeTab !== 'info'}
+            <div
+              class="grid grid-cols-2 p-0.5 rounded-md border text-xs shrink-0"
+              style="background: var(--surface-2); border-color: var(--border);"
+            >
               {#each TABS as tab (tab.id)}
                 <button
                   type="button"
                   onclick={() => studio.setTab(tab.id)}
-                  class="h-7 px-3 rounded-md text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                  class="h-6 px-2.5 rounded font-medium whitespace-nowrap cursor-pointer"
                   style={studio.activeTab === tab.id
-                    ? 'background: var(--accent-soft); color: var(--accent);'
+                    ? 'background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,0.12);'
                     : 'color: var(--muted);'}
                 >
                   {tab.label}
                 </button>
               {/each}
-            {/if}
-          </div>
-
-          {#if studio.activeTable && studio.activeTab !== 'sql' && studio.activeTab !== 'info'}
-            <div class="hidden sm:flex items-center gap-2 text-xs truncate shrink-0" style="color: var(--muted);">
-              <Icon name={studio.activeObjectKind === 'view' ? 'view' : 'table'} size={13} />
-              <span class="font-semibold truncate" style="color: var(--text);">
-                {studio.activeTable}
-              </span>
             </div>
           {/if}
         </div>
