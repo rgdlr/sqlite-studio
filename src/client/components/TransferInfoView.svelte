@@ -207,10 +207,10 @@
   }
 </script>
 
-<div class="flex-1 overflow-y-auto p-4 space-y-5 text-xs">
+<div class="flex-1 overflow-y-auto p-5 space-y-8 max-w-4xl text-xs">
   {#if mode === 'import'}
     <!-- Export Section -->
-    <section class="rounded-lg border p-4 space-y-3" style="background: var(--surface); border-color: var(--border);">
+    <section class="space-y-3">
       <div class="flex items-center gap-2">
         <Icon name="download" size={15} />
         <h2 class="text-sm font-semibold">Export Table or View</h2>
@@ -260,7 +260,7 @@
     </section>
 
     <!-- Guided Importer -->
-    <section class="rounded-lg border p-4 space-y-4" style="background: var(--surface); border-color: var(--border);">
+    <section class="space-y-4">
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-2">
           <Icon name="upload" size={15} />
@@ -487,7 +487,7 @@
     </section>
   {:else}
     <!-- Info & Maintenance View -->
-    <section class="rounded-lg border p-4 space-y-3" style="background: var(--surface); border-color: var(--border);">
+    <section class="space-y-4">
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-2">
           <Icon name="info" size={15} />
@@ -497,7 +497,7 @@
           type="button"
           disabled={infoLoading}
           onclick={loadDiagnostics}
-          class="h-7 px-2.5 rounded border flex items-center gap-1 cursor-pointer"
+          class="h-8 px-2.5 rounded-md border flex items-center gap-1.5 cursor-pointer"
           style="background: var(--surface-2); border-color: var(--border);"
         >
           <Icon name="refresh" size={12} />
@@ -510,40 +510,40 @@
       {/if}
 
       {#if diagnostics}
-        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-          <div class="p-2.5 rounded border col-span-2 sm:col-span-3 lg:col-span-4" style="background: var(--surface-2); border-color: var(--border);">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-x-6 gap-y-4">
+          <div class="col-span-2 sm:col-span-4 space-y-0.5">
             <div class="text-[11px]" style="color: var(--muted);">Database Path</div>
             <div class="font-mono-code truncate" title={diagnostics.path}>{diagnostics.path}</div>
           </div>
-          <div class="p-2.5 rounded border" style="background: var(--surface-2); border-color: var(--border);">
+          <div class="space-y-0.5">
             <div class="text-[11px]" style="color: var(--muted);">File Size</div>
             <div class="font-semibold tabular-nums">{formatBytes(diagnostics.fileSize)}</div>
           </div>
-          <div class="p-2.5 rounded border" style="background: var(--surface-2); border-color: var(--border);">
+          <div class="space-y-0.5">
             <div class="text-[11px]" style="color: var(--muted);">WAL / SHM Size</div>
             <div class="font-semibold tabular-nums">{formatBytes(diagnostics.walSize)} / {formatBytes(diagnostics.shmSize)}</div>
           </div>
-          <div class="p-2.5 rounded border" style="background: var(--surface-2); border-color: var(--border);">
+          <div class="space-y-0.5">
             <div class="text-[11px]" style="color: var(--muted);">Journal Mode</div>
             <div class="font-mono-code font-semibold uppercase">{diagnostics.journalMode}</div>
           </div>
-          <div class="p-2.5 rounded border" style="background: var(--surface-2); border-color: var(--border);">
+          <div class="space-y-0.5">
             <div class="text-[11px]" style="color: var(--muted);">Foreign Keys</div>
             <div class="font-mono-code font-semibold">{diagnostics.foreignKeys ? 'ON' : 'OFF'}</div>
           </div>
-          <div class="p-2.5 rounded border" style="background: var(--surface-2); border-color: var(--border);">
+          <div class="space-y-0.5">
             <div class="text-[11px]" style="color: var(--muted);">Page Size</div>
             <div class="font-semibold tabular-nums">{diagnostics.pageSize} B</div>
           </div>
-          <div class="p-2.5 rounded border" style="background: var(--surface-2); border-color: var(--border);">
+          <div class="space-y-0.5">
             <div class="text-[11px]" style="color: var(--muted);">Page Count</div>
             <div class="font-semibold tabular-nums">{diagnostics.pageCount}</div>
           </div>
-          <div class="p-2.5 rounded border" style="background: var(--surface-2); border-color: var(--border);">
+          <div class="space-y-0.5">
             <div class="text-[11px]" style="color: var(--muted);">Freelist Pages</div>
             <div class="font-semibold tabular-nums">{diagnostics.freelistCount}</div>
           </div>
-          <div class="p-2.5 rounded border" style="background: var(--surface-2); border-color: var(--border);">
+          <div class="space-y-0.5">
             <div class="text-[11px]" style="color: var(--muted);">Encoding / Auto-Vacuum</div>
             <div class="font-mono-code font-semibold">{diagnostics.encoding} / {diagnostics.autoVacuum}</div>
           </div>
@@ -553,7 +553,7 @@
       {/if}
     </section>
 
-    <section class="rounded-lg border p-4 space-y-3" style="background: var(--surface); border-color: var(--border);">
+    <section class="space-y-3">
       <h2 class="text-sm font-semibold">Maintenance &amp; Pragmas</h2>
 
       <div class="flex flex-wrap gap-2">

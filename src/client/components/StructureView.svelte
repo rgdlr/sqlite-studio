@@ -520,9 +520,9 @@
     {/if}
 
     <!-- Columns Panel -->
-    <section class="rounded-lg border overflow-hidden" style="background: var(--surface); border-color: var(--border);">
-      <div class="px-3 py-2 border-b flex items-center justify-between" style="border-color: var(--border); background: var(--surface-2);">
-        <span class="font-semibold">Columns ({table.columns.length})</span>
+    <section class="space-y-2.5">
+      <div class="flex items-center justify-between">
+        <span class="text-sm font-semibold">Columns ({table.columns.length})</span>
         {#if !studio.isReadonly && !table.name.startsWith('sqlite_')}
           <button
             type="button"
@@ -794,9 +794,9 @@
     </section>
 
     <!-- Indexes Panel -->
-    <section class="rounded-lg border overflow-hidden" style="background: var(--surface); border-color: var(--border);">
-      <div class="px-3 py-2 border-b flex items-center justify-between" style="border-color: var(--border); background: var(--surface-2);">
-        <span class="font-semibold">Indexes ({table.indexes.length})</span>
+    <section class="space-y-2.5">
+      <div class="flex items-center justify-between">
+        <span class="text-sm font-semibold">Indexes ({table.indexes.length})</span>
         {#if !studio.isReadonly && !table.name.startsWith('sqlite_')}
           <button
             type="button"
@@ -909,8 +909,8 @@
     </section>
 
     <!-- Foreign Keys Panel -->
-    <section class="rounded-lg border overflow-hidden" style="background: var(--surface); border-color: var(--border);">
-      <div class="px-3 py-2 border-b font-semibold" style="border-color: var(--border); background: var(--surface-2);">
+    <section class="space-y-2.5">
+      <div class="text-sm font-semibold">
         Foreign Keys ({table.foreignKeys.length})
       </div>
       {#if table.foreignKeys.length === 0}
@@ -951,14 +951,14 @@
     <!-- Raw DDL Viewer -->
     {#if table.sql}
       {@const ddlText = fullTableDdl(table)}
-      <section class="rounded-lg border overflow-hidden" style="background: var(--surface); border-color: var(--border);">
-        <div class="px-3 py-2 border-b flex items-center justify-between" style="border-color: var(--border); background: var(--surface-2);">
-          <span class="font-semibold">Raw DDL</span>
+      <section class="space-y-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-sm font-semibold">Raw DDL</span>
           <button type="button" onclick={() => copyDdl(ddlText)} class="underline cursor-pointer" style="color: var(--accent);">
             Copy DDL
           </button>
         </div>
-        <pre class="p-3 font-mono-code text-[11px] overflow-x-auto whitespace-pre-wrap">{#each tokenizeSql(ddlText) as tok}<span style={sqlTokenStyle(tok.type)}>{tok.text}</span>{/each}</pre>
+        <pre class="p-3 rounded-md font-mono-code text-[11px] overflow-x-auto whitespace-pre-wrap" style="background: var(--surface);">{#each tokenizeSql(ddlText) as tok}<span style={sqlTokenStyle(tok.type)}>{tok.text}</span>{/each}</pre>
       </section>
     {/if}
 
