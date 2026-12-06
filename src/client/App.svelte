@@ -18,7 +18,6 @@
   const TABS: Array<{ id: StudioTab; label: string }> = [
     { id: 'data', label: 'Data' },
     { id: 'structure', label: 'Structure' },
-    { id: 'import', label: 'Import / Export' },
   ];
 
   onMount(() => {
@@ -233,8 +232,6 @@
           <StructureView />
         {:else if studio.activeTab === 'sql'}
           <SqlView />
-        {:else if studio.activeTab === 'import'}
-          <TransferInfoView mode="import" />
         {:else if studio.activeTab === 'info'}
           <TransferInfoView mode="info" />
         {/if}

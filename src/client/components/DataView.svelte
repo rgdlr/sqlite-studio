@@ -19,6 +19,7 @@
   } from '../lib/filter-utils.js';
   import { studio } from '../lib/state.svelte.js';
   import Icon from './Icon.svelte';
+  import TransferInfoView from './TransferInfoView.svelte';
 
   const OPERATORS: FilterOperator[] = [
     '=',
@@ -53,6 +54,7 @@
 
   // Export dropdown
   let exportMenuOpen = $state(false);
+  let importDrawerOpen = $state(false);
 
   // Selection for bulk delete
   let selectedIndices = $state<number[]>([]);
@@ -646,6 +648,18 @@
       </button>
 
       {#if studio.activeTable}
+        {#if !studio.isReadonly}
+          <button
+            type="button"
+            onclick={() => (importDrawerOpen = true)}
+            class="h-8 px-2.5 rounded-md border text-xs font-medium whitespace-nowrap flex items-center gap-1.5 cursor-pointer shrink-0"
+            style="background: var(--surface-2); border-color: var(--border); color: var(--text);"
+          >
+            <Icon name="upload" size={13} />
+            <span>Import</span>
+          </button>
+        {/if}
+
         <div class="relative shrink-0">
           <button
             type="button"
@@ -1484,6 +1498,40 @@
           {deleting ? 'Deleting...' : 'Delete'}
         </button>
       </div>
+    </div>
+  </div>
+{/if}
+
+{#if importDrawerOpen}
+  <div
+    class="st-drawer-backdrop"
+    role="presentation"
+    onclick={(e) => {
+      if (e.target === e.currentTarget) importDrawerOpen = false;
+    }}
+  >
+    <div class="st-drawer !max-w-2xl">
+      <div class="st-modal-head">
+        <div class="flex items-center gap-2">
+          <span style="color: var(--accent);"><Icon name="upload" size={15} /></span>
+          <h3 class="text-sm font-semibold">Import CSV / JSON</h3>
+        </div>
+        <button
+          type="button"
+          onclick={() => (importDrawerOpen = false)}
+          class="p-1 rounded opacity-70 hover:opacity-100 cursor-pointer"
+          aria-label="Close"
+        >
+          <Icon name="x" size={14} />
+        </button>
+      </div>
+      <TransferInfoView
+        mode="import"
+        onImported={() => {
+          importDrawerOpen = false;
+          void fetchRows();
+        }}
+      />
     </div>
   </div>
 {/if}

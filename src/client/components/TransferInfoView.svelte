@@ -6,10 +6,13 @@
   import { studio } from '../lib/state.svelte.js';
   import Icon from './Icon.svelte';
 
-  let { mode }: { mode: 'import' | 'info' } = $props();
-
-  // Export state
-  let exportTarget = $state('');
+  let {
+    mode,
+    onImported,
+  }: {
+    mode: 'import' | 'info';
+    onImported?: () => void;
+  } = $props();
 
   // Import state
   let importFormat = $state<'csv' | 'json'>('csv');
@@ -30,21 +33,11 @@
   let maintBusy = $state<string | null>(null);
   let maintResult = $state<{ action: string; ok: boolean; detail: string } | null>(null);
 
-  let exportObjects = $derived.by(() => {
-    const tables = (studio.schema?.tables ?? []).map((t) => t.name);
-    const views = (studio.schema?.views ?? []).map((v) => v.name);
-    return [...tables, ...views];
-  });
-
   $effect(() => {
     const tables = studio.schema?.tables ?? [];
-    const objs = exportObjects;
     const activeTbl = studio.activeTable;
     const activeKind = studio.activeObjectKind;
     untrack(() => {
-      if (!exportTarget || !objs.includes(exportTarget)) {
-        exportTarget = activeTbl ?? objs[0] ?? '';
-      }
       if (!existingTable || !tables.some((t) => t.name === existingTable)) {
         existingTable =
           activeKind === 'table' && activeTbl
@@ -162,6 +155,7 @@
       importResult = res;
       await studio.loadSchema(res.table);
       studio.showToast(`Imported ${res.inserted} rows into "${res.table}"`, 'success');
+      onImported?.();
     } catch (err) {
       importError = err instanceof Error ? err.message : 'Import failed';
     } finally {
@@ -209,53 +203,40 @@
 
 <div class="flex-1 overflow-y-auto p-5 text-xs">
   {#if mode === 'import'}
-    <div class="max-w-6xl grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-      <!-- Guided Importer (Main Column) -->
-      <section class="lg:col-span-8 rounded-lg border p-4 space-y-5" style="background: var(--surface); border-color: var(--border);">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex items-center gap-2">
-            <Icon name="upload" size={15} />
-            <h2 class="text-sm font-semibold">Import Data</h2>
-          </div>
-
-          <div class="flex items-center gap-2">
-            {#if studio.isReadonly}
-              <span class="px-2 py-0.5 rounded text-[11px]" style="background: var(--danger-soft); color: var(--danger);">
-                Read-only
-              </span>
-            {/if}
-            <div
-              class="grid grid-cols-2 p-0.5 rounded-md border text-xs"
-              style="background: var(--surface-2); border-color: var(--border);"
-            >
-              <button
-                type="button"
-                onclick={() => (importFormat = 'csv')}
-                class="h-7 px-3 rounded font-medium cursor-pointer"
-                style={importFormat === 'csv'
-                  ? 'background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,0.12);'
-                  : 'color: var(--muted);'}
-              >
-                CSV
-              </button>
-              <button
-                type="button"
-                onclick={() => (importFormat = 'json')}
-                class="h-7 px-3 rounded font-medium cursor-pointer"
-                style={importFormat === 'json'
-                  ? 'background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,0.12);'
-                  : 'color: var(--muted);'}
-              >
-                JSON
-              </button>
-            </div>
-            <label class="h-8 px-3 rounded-md border flex items-center gap-1.5 cursor-pointer" style="background: var(--surface-2); border-color: var(--border);">
-              <Icon name="upload" size={12} />
-              <span>Choose File</span>
-              <input type="file" accept=".csv,.json,text/csv,application/json" onchange={handleFileUpload} class="hidden" />
-            </label>
-          </div>
+    <div class="space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div
+          class="grid grid-cols-2 p-0.5 rounded-md border text-xs"
+          style="background: var(--surface-2); border-color: var(--border);"
+        >
+          <button
+            type="button"
+            onclick={() => (importFormat = 'csv')}
+            class="h-7 px-3 rounded font-medium cursor-pointer"
+            style={importFormat === 'csv'
+              ? 'background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,0.12);'
+              : 'color: var(--muted);'}
+          >
+            CSV
+          </button>
+          <button
+            type="button"
+            onclick={() => (importFormat = 'json')}
+            class="h-7 px-3 rounded font-medium cursor-pointer"
+            style={importFormat === 'json'
+              ? 'background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,0.12);'
+              : 'color: var(--muted);'}
+          >
+            JSON
+          </button>
         </div>
+
+        <label class="h-8 px-3 rounded-md border flex items-center gap-1.5 cursor-pointer" style="background: var(--surface-2); border-color: var(--border);">
+          <Icon name="upload" size={12} />
+          <span>Choose File</span>
+          <input type="file" accept=".csv,.json,text/csv,application/json" onchange={handleFileUpload} class="hidden" />
+        </label>
+      </div>
 
         <textarea
           bind:value={importContent}
@@ -438,44 +419,6 @@
             {importing ? 'Importing...' : 'Run Import'}
           </button>
         </div>
-      </section>
-
-      <!-- Export Section (Right Column) -->
-      <section class="lg:col-span-4 rounded-lg border p-4 space-y-4" style="background: var(--surface); border-color: var(--border);">
-        <div class="flex items-center gap-2">
-          <Icon name="download" size={15} />
-          <h2 class="text-sm font-semibold">Export</h2>
-        </div>
-
-        {#if exportObjects.length === 0}
-          <p style="color: var(--muted);">No tables or views available to export.</p>
-        {:else}
-          <div class="space-y-3">
-            <label class="flex flex-col gap-1.5">
-              <span class="text-[11px] font-medium" style="color: var(--muted);">Table or View</span>
-              <select bind:value={exportTarget} class="st-input">
-                {#each exportObjects as name (name)}
-                  <option value={name}>{name}</option>
-                {/each}
-              </select>
-            </label>
-
-            <div class="grid grid-cols-3 gap-2">
-              {#each ['csv', 'json', 'sql'] as fmt (fmt)}
-                <a
-                  href={api.getExportTableUrl(exportTarget, fmt as 'csv' | 'json' | 'sql')}
-                  download
-                  class="h-9 px-3 rounded-md border font-medium flex items-center justify-center gap-1.5 uppercase hover:opacity-90"
-                  style="background: var(--surface-2); border-color: var(--border); color: var(--text);"
-                >
-                  <Icon name="download" size={12} />
-                  <span>{fmt}</span>
-                </a>
-              {/each}
-            </div>
-          </div>
-        {/if}
-      </section>
     </div>
   {:else}
     <div class="max-w-4xl space-y-8">

@@ -9,7 +9,7 @@ import type {
 import * as api from './api.js';
 import { cellValueToFilterString } from './filter-utils.js';
 
-export type StudioTab = 'data' | 'structure' | 'sql' | 'import' | 'info';
+export type StudioTab = 'data' | 'structure' | 'sql' | 'info';
 export type ThemeMode = 'light' | 'dark';
 
 export interface ConfirmRequest {
