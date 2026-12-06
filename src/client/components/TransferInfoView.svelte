@@ -289,14 +289,14 @@
             <button
               type="button"
               onclick={() => (importFormat = 'json')}
-              class="h-7 px-3 rounded border font-medium cursor-pointer"
+              class="h-8 px-3 rounded-md border font-medium cursor-pointer"
               style={importFormat === 'json'
                 ? 'background: var(--accent-soft); border-color: var(--accent); color: var(--accent);'
                 : 'background: var(--surface-2); border-color: var(--border);'}
             >
               JSON
             </button>
-            <label class="h-7 px-3 rounded border flex items-center gap-1.5 cursor-pointer" style="background: var(--surface-2); border-color: var(--border);">
+            <label class="h-8 px-3 rounded-md border flex items-center gap-1.5 cursor-pointer" style="background: var(--surface-2); border-color: var(--border);">
               <Icon name="upload" size={12} />
               <span>Choose File</span>
               <input type="file" accept=".csv,.json,text/csv,application/json" onchange={handleFileUpload} class="hidden" />
@@ -318,7 +318,7 @@
               type="button"
               disabled={(studio.schema?.tables.length ?? 0) === 0}
               onclick={() => (targetMode = 'existing')}
-              class="flex-1 h-7 rounded border font-medium cursor-pointer disabled:opacity-40"
+              class="flex-1 h-8 rounded-md border font-medium cursor-pointer disabled:opacity-40"
               style={targetMode === 'existing'
                 ? 'background: var(--accent-soft); border-color: var(--accent); color: var(--accent);'
                 : 'background: var(--surface-2); border-color: var(--border);'}
@@ -328,7 +328,7 @@
             <button
               type="button"
               onclick={() => (targetMode = 'new')}
-              class="flex-1 h-7 rounded border font-medium cursor-pointer"
+              class="flex-1 h-8 rounded-md border font-medium cursor-pointer"
               style={targetMode === 'new'
                 ? 'background: var(--accent-soft); border-color: var(--accent); color: var(--accent);'
                 : 'background: var(--surface-2); border-color: var(--border);'}

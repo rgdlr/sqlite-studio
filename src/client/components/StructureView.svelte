@@ -567,10 +567,10 @@
               style="background: var(--surface); border-color: var(--border); color: var(--text);"
             />
             <div class="col-span-4 flex flex-wrap items-center gap-2.5 text-[11px]">
-              <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" bind:checked={addCol.notnull} /><span>NOT NULL</span></label>
-              <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" bind:checked={addCol.unique} /><span>UNIQUE</span></label>
-              <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" bind:checked={addCol.pk} /><span>PK</span></label>
-              <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" bind:checked={addCol.fkEnabled} /><span>FK</span></label>
+              <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" bind:checked={addCol.notnull} /><span>NOT NULL</span></label>
+              <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" bind:checked={addCol.unique} /><span>UNIQUE</span></label>
+              <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" bind:checked={addCol.pk} /><span>PK</span></label>
+              <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" bind:checked={addCol.fkEnabled} /><span>FK</span></label>
             </div>
           </div>
 
