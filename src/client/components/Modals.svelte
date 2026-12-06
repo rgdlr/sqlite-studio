@@ -345,7 +345,7 @@
                 <span class="col-span-1 text-right"></span>
               </div>
               {#each cols as col, idx (col.uid)}
-                <div class="py-1.5 space-y-2">
+                <div class="p-2.5 rounded-lg border space-y-2" style="background: var(--surface-2); border-color: var(--border);">
                   <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
                     <input
                       type="text"
@@ -492,7 +492,7 @@
           </div>
 
           {#if showCreatePreview}
-            <div class="rounded-md p-3 space-y-2" style="background: var(--bg);">
+            <div class="rounded-lg border p-3 space-y-2" style="background: var(--bg); border-color: var(--border);">
               <div class="flex items-center justify-between">
                 <span class="font-semibold text-[11px]" style="color: var(--muted);">Generated DDL Preview</span>
                 <button
