@@ -1527,6 +1527,7 @@
       </div>
       <TransferInfoView
         mode="import"
+        onClose={() => (importDrawerOpen = false)}
         onImported={() => {
           importDrawerOpen = false;
           void fetchRows();
