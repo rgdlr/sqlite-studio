@@ -636,7 +636,7 @@
                   bind:value={addCol.fkTable}
                   onchange={() => (addCol.fkColumn = fkTargetCols(addCol.fkTable)[0] ?? '')}
                   class="st-input text-[11px]"
-                  style="background: var(--surface);"
+                  style="background-color: var(--surface);"
                 >
                   <option value="">Select table...</option>
                   {#each studio.schema?.tables ?? [] as t (t.name)}
@@ -649,7 +649,7 @@
                 <select
                   bind:value={addCol.fkColumn}
                   class="st-input text-[11px]"
-                  style="background: var(--surface);"
+                  style="background-color: var(--surface);"
                 >
                   <option value="">Select column...</option>
                   {#each fkTargetCols(addCol.fkTable) as tc (tc)}
@@ -662,7 +662,7 @@
                 <select
                   bind:value={addCol.fkOnDelete}
                   class="st-input text-[11px]"
-                  style="background: var(--surface);"
+                  style="background-color: var(--surface);"
                 >
                   {#each FK_ACTIONS as act (act)}<option value={act}>{act}</option>{/each}
                 </select>
@@ -854,7 +854,7 @@
                               bind:value={editCol.fkTable}
                               onchange={() => (editCol.fkColumn = fkTargetCols(editCol.fkTable)[0] ?? '')}
                               class="st-input text-[11px]"
-                              style="background: var(--surface);"
+                              style="background-color: var(--surface);"
                             >
                               <option value="">Select table...</option>
                               {#each studio.schema?.tables ?? [] as t (t.name)}
@@ -867,7 +867,7 @@
                             <select
                               bind:value={editCol.fkColumn}
                               class="st-input text-[11px]"
-                              style="background: var(--surface);"
+                              style="background-color: var(--surface);"
                             >
                               <option value="">Select column...</option>
                               {#each fkTargetCols(editCol.fkTable) as tc (tc)}
@@ -880,7 +880,7 @@
                             <select
                               bind:value={editCol.fkOnDelete}
                               class="st-input text-[11px]"
-                              style="background: var(--surface);"
+                              style="background-color: var(--surface);"
                             >
                               {#each FK_ACTIONS as act (act)}<option value={act}>{act}</option>{/each}
                             </select>
@@ -890,7 +890,7 @@
                             <select
                               bind:value={editCol.fkOnUpdate}
                               class="st-input text-[11px]"
-                              style="background: var(--surface);"
+                              style="background-color: var(--surface);"
                             >
                               {#each FK_ACTIONS as act (act)}<option value={act}>{act}</option>{/each}
                             </select>

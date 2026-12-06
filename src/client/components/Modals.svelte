@@ -486,7 +486,7 @@
                               col.fkColumn = targetCols[0] ?? '';
                             }}
                             class="st-input text-[11px]"
-                            style="background: var(--surface);"
+                            style="background-color: var(--surface);"
                           >
                             <option value="">Select table...</option>
                             {#each studio.schema?.tables ?? [] as t (t.name)}
@@ -499,7 +499,7 @@
                           <select
                             bind:value={col.fkColumn}
                             class="st-input text-[11px]"
-                            style="background: var(--surface);"
+                            style="background-color: var(--surface);"
                           >
                             <option value="">Select column...</option>
                             {#each fkTargetCols(col.fkTable) as tc (tc)}
@@ -513,7 +513,7 @@
                             bind:value={col.fkOnDelete}
                             title="ON DELETE"
                             class="st-input text-[11px]"
-                            style="background: var(--surface);"
+                            style="background-color: var(--surface);"
                           >
                             {#each FK_ACTIONS as act (act)}
                               <option value={act}>{act}</option>
@@ -526,7 +526,7 @@
                             bind:value={col.fkOnUpdate}
                             title="ON UPDATE"
                             class="st-input text-[11px]"
-                            style="background: var(--surface);"
+                            style="background-color: var(--surface);"
                           >
                             {#each FK_ACTIONS as act (act)}
                               <option value={act}>{act}</option>

@@ -705,7 +705,7 @@
       <select
         bind:value={newFilterCol}
         class="h-7 px-2 rounded border outline-none"
-        style="background: var(--surface); border-color: var(--border); color: var(--text);"
+        style="background-color: var(--surface); border-color: var(--border); color: var(--text);"
       >
         {#each visibleColumns as col (col.name)}
           <option value={col.name}>{col.name}</option>
@@ -715,7 +715,7 @@
       <select
         bind:value={newFilterOp}
         class="h-7 px-2 rounded border font-mono-code outline-none"
-        style="background: var(--surface); border-color: var(--border); color: var(--text);"
+        style="background-color: var(--surface); border-color: var(--border); color: var(--text);"
       >
         {#each OPERATORS as op (op)}
           <option value={op}>{op}</option>

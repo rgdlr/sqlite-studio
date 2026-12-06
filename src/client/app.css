@@ -215,7 +215,7 @@ select {
   padding: 0 0.625rem;
   border-radius: 6px;
   border: 1px solid var(--border);
-  background: var(--surface-2);
+  background-color: var(--surface-2);
   color: var(--text);
   font-size: 0.75rem;
   outline: none;
