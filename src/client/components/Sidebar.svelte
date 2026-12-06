@@ -67,18 +67,18 @@
   class="{open ? 'fixed inset-y-0 left-0 z-40 flex shadow-2xl' : 'hidden'} md:static md:flex md:shadow-none w-64 shrink-0 border-r flex-col min-h-0 select-none"
   style="background: var(--surface); border-color: var(--border);"
 >
-  <div class="p-2.5 border-b space-y-2 relative" style="border-color: var(--border);">
+  <div class="p-3 space-y-2.5 relative">
     <button
       type="button"
       onclick={() => (menuOpen = !menuOpen)}
       aria-expanded={menuOpen}
       aria-label="Workspace menu"
-      class="w-full h-9 px-2 rounded-md border flex items-center justify-between gap-2 cursor-pointer hover:opacity-95"
+      class="w-full h-9 px-2.5 rounded-lg border flex items-center justify-between gap-2 cursor-pointer hover:opacity-95"
       style="background: var(--surface-2); border-color: var(--border); color: var(--text);"
     >
       <span class="flex items-center gap-2 min-w-0">
         <span
-          class="w-6 h-6 rounded flex items-center justify-center shrink-0"
+          class="w-6 h-6 rounded-md flex items-center justify-center shrink-0"
           style="background: var(--accent-soft); color: var(--accent);"
         >
           <Icon name="database" size={13} />
@@ -89,7 +89,7 @@
       <span class="flex items-center gap-1.5 shrink-0">
         {#if studio.meta}
           <span
-            class="inline-flex items-center gap-0.5 h-5 px-1.5 rounded text-[10px] font-semibold tracking-wide"
+            class="inline-flex items-center gap-0.5 h-5 px-1.5 rounded text-[11px] font-medium"
             style={studio.meta.readonly
               ? 'background: var(--danger-soft); color: var(--danger);'
               : 'background: var(--accent-soft); color: var(--accent);'}
@@ -115,20 +115,20 @@
         aria-hidden="true"
       ></div>
       <div
-        class="st-menu absolute left-2.5 right-2.5 top-13 z-50 p-2 space-y-2 text-xs"
+        class="st-menu absolute left-3 right-3 top-14 z-50 p-2.5 space-y-3 text-xs"
       >
-        <div class="px-2 py-1 flex items-center justify-between border-b" style="border-color: var(--border);">
+        <div class="px-2 flex items-center justify-between">
           <span class="font-semibold tracking-tight">SQLite Studio</span>
           {#if studio.meta?.sqliteVersion}
-            <span class="text-[10px] font-mono-code tabular-nums" style="color: var(--muted);">
+            <span class="text-[11px] font-mono-code tabular-nums" style="color: var(--muted);">
               v{studio.meta.sqliteVersion}
             </span>
           {/if}
         </div>
 
         {#if studio.meta?.databases.length}
-          <div class="space-y-0.5 max-h-44 overflow-y-auto">
-            <div class="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider" style="color: var(--muted);">
+          <div class="space-y-1 max-h-44 overflow-y-auto">
+            <div class="px-2 text-[11px] font-medium" style="color: var(--muted);">
               Databases
             </div>
             {#each studio.meta.databases as db (db.path)}
@@ -151,7 +151,7 @@
           </div>
         {/if}
 
-        <div class="pt-1.5 border-t space-y-0.5" style="border-color: var(--border);">
+        <div class="space-y-0.5">
           <button
             type="button"
             onclick={() => {
@@ -162,7 +162,7 @@
             style="color: var(--text);"
           >
             <Icon name="plus" size={13} />
-            <span>Open or Create DB...</span>
+            <span>Open or create DB...</span>
           </button>
 
           <button
@@ -214,10 +214,10 @@
     </div>
   </div>
 
-  <div class="flex-1 overflow-y-auto p-2 space-y-4">
+  <div class="flex-1 overflow-y-auto px-3 pb-3 space-y-4">
     <section>
-      <div class="flex items-center justify-between px-1.5 mb-1">
-        <span class="text-[11px] font-semibold uppercase tracking-wider" style="color: var(--muted);">
+      <div class="flex items-center justify-between px-1 mb-1.5">
+        <span class="text-[11px] font-medium" style="color: var(--muted);">
           Tables ({filteredTables.length})
         </span>
         <button
@@ -313,8 +313,8 @@
     </section>
 
     <section>
-      <div class="flex items-center justify-between px-1.5 mb-1">
-        <span class="text-[11px] font-semibold uppercase tracking-wider" style="color: var(--muted);">
+      <div class="flex items-center justify-between px-1 mb-1.5">
+        <span class="text-[11px] font-medium" style="color: var(--muted);">
           Views ({filteredViews.length})
         </span>
         <button

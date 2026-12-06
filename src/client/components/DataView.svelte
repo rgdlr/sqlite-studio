@@ -1197,7 +1197,7 @@
       </div>
 
       <form onsubmit={(e) => void submitAddRow(e, false)} class="flex-1 flex flex-col min-h-0">
-        <div class="flex-1 overflow-y-auto p-4 space-y-3.5 text-xs">
+        <div class="flex-1 overflow-y-auto px-5 py-3 space-y-4 text-xs">
           {#each visibleColumns as col (col.name)}
             {@const field = addFields[col.name]}
             {@const fk = fkMap.get(col.name)}

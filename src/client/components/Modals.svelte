@@ -284,7 +284,7 @@
       </div>
 
       <form onsubmit={handleCreateTable} class="flex-1 flex flex-col min-h-0">
-        <div class="flex-1 overflow-y-auto p-4 space-y-4 text-xs">
+        <div class="flex-1 overflow-y-auto px-5 py-3 space-y-4 text-xs">
           <div class="flex flex-wrap items-end gap-3">
             <label class="flex-1 min-w-52 flex flex-col gap-1.5">
               <span class="text-[11px] font-medium" style="color: var(--muted);">Table Name</span>
@@ -333,10 +333,10 @@
               </button>
             </div>
 
-            <div class="rounded-lg border divide-y overflow-hidden" style="border-color: var(--border);">
+            <div class="space-y-2">
               <div
-                class="hidden sm:grid sm:grid-cols-12 gap-2 px-3 py-2 text-[10px] font-semibold uppercase tracking-wider"
-                style="background: var(--surface-2); color: var(--muted);"
+                class="hidden sm:grid sm:grid-cols-12 gap-2 px-1 text-[11px] font-medium"
+                style="color: var(--muted);"
               >
                 <span class="col-span-3">Name</span>
                 <span class="col-span-2">Type</span>
@@ -345,7 +345,7 @@
                 <span class="col-span-1 text-right"></span>
               </div>
               {#each cols as col, idx (col.uid)}
-                <div class="p-2.5 sm:px-3 space-y-2">
+                <div class="p-2.5 rounded-lg border space-y-2" style="background: var(--surface-2); border-color: var(--border);">
                   <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
                     <input
                       type="text"
@@ -564,7 +564,7 @@
       </div>
 
       <form onsubmit={handleCreateView} class="flex-1 flex flex-col min-h-0 text-xs">
-        <div class="flex-1 overflow-y-auto p-4 space-y-3">
+        <div class="flex-1 overflow-y-auto px-5 py-3 space-y-3.5">
           <div class="flex flex-wrap items-end gap-3">
             <label class="flex-1 min-w-44 flex flex-col gap-1.5">
               <span class="text-[11px] font-medium" style="color: var(--muted);">View Name</span>
