@@ -1,0 +1,933 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>sqlite-studio — Zero-dependency SQLite CLI &amp; web UI</title>
+  <meta name="description" content="Ultra-lightweight, zero-runtime-dependency SQLite studio CLI and web UI powered by Node.js built-in node:sqlite. Browse, query, and export." />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://rgdlr.github.io/sqlite-studio/" />
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
+  <meta property="og:site_name" content="sqlite-studio" />
+  <meta property="og:title" content="sqlite-studio — Zero-dependency SQLite CLI &amp; web UI" />
+  <meta property="og:description" content="Ultra-lightweight, zero-runtime-dependency SQLite studio CLI and web UI powered by Node.js built-in node:sqlite." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://rgdlr.github.io/sqlite-studio/" />
+  <meta property="og:image" content="https://rgdlr.github.io/sqlite-studio/og.png" />
+  <meta property="og:image:alt" content="sqlite-studio CLI and web UI preview" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="sqlite-studio — Zero-dependency SQLite CLI &amp; web UI" />
+  <meta name="twitter:description" content="Ultra-lightweight, zero-runtime-dependency SQLite studio CLI and web UI powered by Node.js built-in node:sqlite." />
+  <meta name="twitter:image" content="https://rgdlr.github.io/sqlite-studio/og.png" />
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "SoftwareApplication",
+      "name": "sqlite-studio",
+      "applicationCategory": "DeveloperApplication",
+      "operatingSystem": "Linux, macOS, Windows",
+      "softwareVersion": "0.1.0",
+      "license": "https://opensource.org/licenses/MIT",
+      "url": "https://rgdlr.github.io/sqlite-studio/",
+      "description": "Ultra-lightweight, zero-runtime-dependency SQLite studio CLI and web UI powered by Node.js built-in node:sqlite.",
+      "author": {
+        "@type": "Person",
+        "name": "rgdlr"
+      }
+    }
+  </script>
+  <style>
+    :root {
+      --container-sm: 720px;
+      --gutter-mobile: 16px;
+      --gutter-desktop: 24px;
+      --bg: #ffffff;
+      --surface: #f5f5f7;
+      --surface-glass: rgba(255, 255, 255, 0.82);
+      --ink: #1d1d1f;
+      --ink-secondary: #6e6e73;
+      --hairline: rgba(0, 0, 0, 0.08);
+      --hairline-strong: rgba(0, 0, 0, 0.14);
+      --accent: #2563eb;
+      --accent-ink: #ffffff;
+      --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+      --radius-sm: 10px;
+      --radius-md: 16px;
+      --radius-pill: 999px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #000000;
+        --surface: #1c1c1e;
+        --surface-glass: rgba(28, 28, 30, 0.82);
+        --ink: #f5f5f7;
+        --ink-secondary: #98989d;
+        --hairline: rgba(255, 255, 255, 0.1);
+        --hairline-strong: rgba(255, 255, 255, 0.18);
+        --accent: #38bdf8;
+        --accent-ink: #082f49;
+      }
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      scroll-padding-top: 72px;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      line-height: 1.5;
+      color: var(--ink);
+      background: var(--bg);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .skip-link {
+      position: absolute;
+      left: -9999px;
+      top: 8px;
+      padding: 8px 14px;
+      background: var(--ink);
+      color: var(--bg);
+      border-radius: var(--radius-sm);
+      z-index: 100;
+      text-decoration: none;
+    }
+
+    .skip-link:focus {
+      left: 16px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: var(--container-sm);
+      margin-inline: auto;
+      padding-inline: var(--gutter-mobile);
+    }
+
+    @media (min-width: 768px) {
+      .container {
+        padding-inline: var(--gutter-desktop);
+      }
+    }
+
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--surface-glass);
+      backdrop-filter: saturate(180%) blur(20px);
+      -webkit-backdrop-filter: saturate(180%) blur(20px);
+      border-bottom: 1px solid var(--hairline);
+    }
+
+    .header-inner {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 56px;
+      gap: 16px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+      text-decoration: none;
+    }
+
+    .brand-icon {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      flex-shrink: 0;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .header-link {
+      font-size: 0.875rem;
+      color: var(--ink-secondary);
+      text-decoration: none;
+      min-height: 44px;
+      padding-inline: 8px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .header-link:hover {
+      color: var(--ink);
+    }
+
+    .menu-toggle {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 44px;
+      height: 44px;
+      padding: 0;
+      border: 1px solid transparent;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      color: var(--ink);
+      cursor: pointer;
+    }
+
+    .menu-toggle:hover,
+    .menu-toggle[aria-expanded="true"] {
+      background: var(--surface);
+    }
+
+    .nav-menu[hidden] {
+      display: none;
+    }
+
+    .nav-menu {
+      position: fixed;
+      inset: 56px 0 0;
+      z-index: 30;
+      background: rgba(0, 0, 0, 0.32);
+      overscroll-behavior: contain;
+    }
+
+    .nav-menu-panel {
+      background: var(--bg);
+      border-bottom: 1px solid var(--hairline);
+      padding: 12px var(--gutter-mobile) 20px;
+      display: grid;
+      gap: 4px;
+    }
+
+    .nav-menu-panel a {
+      display: flex;
+      align-items: center;
+      min-height: 44px;
+      padding-inline: 10px;
+      border-radius: var(--radius-sm);
+      color: var(--ink);
+      text-decoration: none;
+      font-size: 0.9375rem;
+      font-weight: 500;
+    }
+
+    .nav-menu-panel a:hover {
+      background: var(--surface);
+    }
+
+    @media (min-width: 768px) {
+      .nav-menu {
+        position: absolute;
+        inset: calc(100% + 8px) var(--gutter-desktop) auto auto;
+        background: transparent;
+      }
+
+      .nav-menu-panel {
+        width: 220px;
+        padding: 6px;
+        border: 1px solid var(--hairline-strong);
+        border-radius: var(--radius-md);
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.14);
+      }
+
+      .nav-menu-panel a {
+        min-height: 40px;
+        font-size: 0.875rem;
+      }
+    }
+
+    .section {
+      padding-block: 64px;
+      border-bottom: 1px solid var(--hairline);
+    }
+
+    .section:last-of-type {
+      border-bottom: none;
+    }
+
+    .hero {
+      padding-top: 72px;
+      padding-bottom: 72px;
+      border-bottom: 1px solid var(--hairline);
+    }
+
+    @media (min-width: 768px) {
+      .section {
+        padding-block: 84px;
+      }
+
+      .hero {
+        padding-top: 96px;
+        padding-bottom: 88px;
+      }
+    }
+
+    h1 {
+      margin: 0 0 18px;
+      font-size: clamp(2.125rem, 5vw, 3rem);
+      line-height: 1.08;
+      letter-spacing: -0.035em;
+      font-weight: 600;
+    }
+
+    h2 {
+      margin: 0 0 28px;
+      font-size: 1.375rem;
+      line-height: 1.25;
+      letter-spacing: -0.02em;
+      font-weight: 600;
+    }
+
+    .lead {
+      margin: 0 0 32px;
+      font-size: 1.125rem;
+      color: var(--ink-secondary);
+      max-width: 52ch;
+    }
+
+    .install-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 6px 6px 6px 16px;
+      background: var(--surface);
+      border: 1px solid var(--hairline-strong);
+      border-radius: var(--radius-md);
+      margin-bottom: 24px;
+    }
+
+    .install-bar code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.875rem;
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+
+    .copy-button {
+      min-width: 72px;
+      min-height: 40px;
+      padding: 0 14px;
+      border: 1px solid var(--hairline);
+      border-radius: var(--radius-sm);
+      background: var(--bg);
+      color: var(--ink);
+      font: inherit;
+      font-size: 0.8125rem;
+      font-weight: 500;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: transform 0.15s var(--ease-spring), border-color 0.2s ease, color 0.2s ease;
+    }
+
+    .copy-button[data-copied="true"] {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .copy-button:active {
+      transform: scale(0.96);
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .primary-cta {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      padding: 0 22px;
+      border-radius: var(--radius-pill);
+      background: var(--accent);
+      color: var(--accent-ink);
+      font-weight: 500;
+      text-decoration: none;
+      transition: transform 0.15s var(--ease-spring), opacity 0.2s ease;
+    }
+
+    .primary-cta:hover {
+      opacity: 0.92;
+    }
+
+    .primary-cta:active {
+      transform: scale(0.96);
+    }
+
+    .secondary-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 44px;
+      color: var(--ink-secondary);
+      text-decoration: none;
+      font-weight: 500;
+    }
+
+    .secondary-link:hover {
+      color: var(--ink);
+    }
+
+    .preview-frame {
+      background: var(--surface);
+      border: 1px solid var(--hairline-strong);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+    }
+
+    .preview-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px 8px 16px;
+      border-bottom: 1px solid var(--hairline);
+      font-size: 0.8125rem;
+      color: var(--ink-secondary);
+    }
+
+    .preview-frame pre {
+      margin: 0;
+      padding: 20px;
+      overflow-x: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.875rem;
+      line-height: 1.65;
+    }
+
+    .feature-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 36px 32px;
+    }
+
+    @media (min-width: 768px) {
+      .feature-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    .feature-item h3 {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0 0 8px;
+      font-size: 1rem;
+      font-weight: 600;
+    }
+
+    .feature-icon {
+      width: 18px;
+      height: 18px;
+      color: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .feature-item p {
+      margin: 0;
+      font-size: 0.9375rem;
+      color: var(--ink-secondary);
+    }
+
+    .steps {
+      display: grid;
+      gap: 24px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .step {
+      display: grid;
+      grid-template-columns: 36px 1fr;
+      gap: 12px;
+      align-items: baseline;
+    }
+
+    .step-index {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.875rem;
+      font-variant-numeric: tabular-nums;
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .step h3 {
+      margin: 0 0 4px;
+      font-size: 1rem;
+      font-weight: 600;
+    }
+
+    .step p {
+      margin: 0;
+      font-size: 0.9375rem;
+      color: var(--ink-secondary);
+    }
+
+    .step code,
+    .cli-table code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.875em;
+      color: var(--ink);
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    .cli-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9375rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .cli-table th,
+    .cli-table td {
+      padding: 14px 16px 14px 0;
+      text-align: left;
+      border-bottom: 1px solid var(--hairline);
+      vertical-align: top;
+    }
+
+    .cli-table th {
+      font-weight: 600;
+      color: var(--ink-secondary);
+      font-size: 0.8125rem;
+    }
+
+    .cli-table td:last-child {
+      color: var(--ink-secondary);
+    }
+
+    .faq-list details {
+      border-top: 1px solid var(--hairline);
+      padding-block: 18px;
+    }
+
+    .faq-list details:last-child {
+      border-bottom: 1px solid var(--hairline);
+    }
+
+    .faq-list summary {
+      cursor: pointer;
+      font-weight: 500;
+      list-style: none;
+      min-height: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .faq-list summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .faq-list summary::after {
+      content: '+';
+      font-size: 1.125rem;
+      line-height: 1;
+      color: var(--ink-secondary);
+      flex-shrink: 0;
+    }
+
+    .faq-list details[open] summary::after {
+      content: '−';
+      color: var(--accent);
+    }
+
+    .faq-list p {
+      margin: 12px 0 0;
+      color: var(--ink-secondary);
+      font-size: 0.9375rem;
+    }
+
+    .site-footer {
+      border-top: 1px solid var(--hairline);
+      padding-block: 36px;
+      font-size: 0.875rem;
+      color: var(--ink-secondary);
+    }
+
+    .footer-inner {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px 24px;
+    }
+
+    .footer-links {
+      display: flex;
+      gap: 16px;
+    }
+
+    .footer-links a {
+      color: var(--ink-secondary);
+      text-decoration: none;
+    }
+
+    .footer-links a:hover {
+      color: var(--ink);
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="#">
+        <svg class="brand-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <rect width="24" height="24" rx="6" fill="currentColor"/>
+          <ellipse cx="12" cy="7.5" rx="5.5" ry="2.2" stroke="var(--bg)" stroke-width="1.6"/>
+          <path d="M6.5 7.5v9c0 1.2 2.46 2.2 5.5 2.2s5.5-1 5.5-2.2v-9" stroke="var(--bg)" stroke-width="1.6"/>
+          <path d="M6.5 12c0 1.2 2.46 2.2 5.5 2.2s5.5-1 5.5-2.2" stroke="var(--bg)" stroke-width="1.6"/>
+          <circle cx="17.5" cy="6.5" r="2" fill="var(--accent)"/>
+        </svg>
+        <span>sqlite-studio</span>
+      </a>
+      <div class="header-actions">
+        <a class="header-link" href="https://github.com/rgdlr/sqlite-studio" target="_blank" rel="noopener noreferrer">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+            <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8"/>
+          </svg>
+          <span>GitHub</span>
+        </a>
+        <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-menu" aria-label="Open menu">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true">
+            <path d="M3 6h14M3 14h14"/>
+          </svg>
+        </button>
+      </div>
+      <div class="nav-menu" id="site-menu" role="dialog" aria-label="Menu" hidden>
+        <nav class="nav-menu-panel" aria-label="Primary">
+          <a href="#preview">Preview</a>
+          <a href="#features">Capabilities</a>
+          <a href="#quickstart">Quick Start</a>
+          <a href="#cli">CLI Options</a>
+          <a href="#faq">FAQ</a>
+          <a href="https://www.npmjs.com/package/sqlite-studio" target="_blank" rel="noopener noreferrer">npm</a>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero">
+      <div class="container">
+        <h1>SQLite studio in one command.</h1>
+        <p class="lead">Zero-dependency CLI and web UI powered by Node.js built-in node:sqlite.</p>
+        <div class="install-bar">
+          <code id="install-command">npx sqlite-studio ./app.db</code>
+          <button class="copy-button" type="button" data-copy-target="install-command">Copy</button>
+        </div>
+        <span class="sr-only" id="copy-status" aria-live="polite"></span>
+        <div class="actions">
+          <a class="primary-cta" href="#quickstart">Quick Start</a>
+          <a class="secondary-link" href="https://www.npmjs.com/package/sqlite-studio" target="_blank" rel="noopener noreferrer">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+              <path d="M0 0v16h16V0H0zm13 13H9.5V6h-3v7H3V3h10v10z"/>
+            </svg>
+            <span>View on npm</span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="preview">
+      <div class="container">
+        <h2>CLI &amp; Multi-Database Launch</h2>
+        <div class="preview-frame">
+          <div class="preview-header">
+            <span>terminal</span>
+            <button class="copy-button" type="button" data-copy-target="preview-code">Copy</button>
+          </div>
+          <pre><code id="preview-code">npx sqlite-studio -d ./app.db -d ./analytics.db --port 4983 --readonly</code></pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="features">
+      <div class="container">
+        <h2>Capabilities</h2>
+        <div class="feature-grid">
+          <article class="feature-item">
+            <h3>
+              <svg class="feature-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="4" width="14" height="12" rx="2"/>
+                <path d="M3 8.5h14M8.5 8.5V16"/>
+              </svg>
+              <span>Data Browser</span>
+            </h3>
+            <p>Paginated grid, structured filters, sorting, inline editing, and JSON/BLOB inspection.</p>
+          </article>
+          <article class="feature-item">
+            <h3>
+              <svg class="feature-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <ellipse cx="10" cy="5.5" rx="6" ry="2.2"/>
+                <path d="M4 5.5v9c0 1.2 2.69 2.2 6 2.2s6-1 6-2.2v-9"/>
+                <path d="M4 10c0 1.2 2.69 2.2 6 2.2s6-1 6-2.2"/>
+              </svg>
+              <span>Schema &amp; DDL</span>
+            </h3>
+            <p>Create or drop tables and views, manage columns and indexes, and view DDL.</p>
+          </article>
+          <article class="feature-item">
+            <h3>
+              <svg class="feature-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 6l4 4-4 4M10 14h6"/>
+              </svg>
+              <span>SQL Console</span>
+            </h3>
+            <p>Multi-tab editor with syntax highlighting, autocomplete, and query history.</p>
+          </article>
+          <article class="feature-item">
+            <h3>
+              <svg class="feature-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M10 3v9m0 0l-3-3m3 3l3-3M4 14v2a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-2"/>
+              </svg>
+              <span>Import &amp; Export</span>
+            </h3>
+            <p>Map CSV or JSON imports with preview, and export tables as CSV, JSON, or SQL.</p>
+          </article>
+          <article class="feature-item">
+            <h3>
+              <svg class="feature-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 10h3l2-5 4 10 2-5h3"/>
+              </svg>
+              <span>DB Diagnostics</span>
+            </h3>
+            <p>Inspect WAL sizes and PRAGMA settings, or run VACUUM, ANALYZE, and checkpoints.</p>
+          </article>
+          <article class="feature-item">
+            <h3>
+              <svg class="feature-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M11 2L4 11h6l-1 7 7-9h-6l1-7z"/>
+              </svg>
+              <span>Zero Dependencies</span>
+            </h3>
+            <p>Runs directly on Node.js 22.13+ built-in node:sqlite without native addons.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="quickstart">
+      <div class="container">
+        <h2>Quick Start</h2>
+        <ol class="steps">
+          <li class="step">
+            <span class="step-index">01</span>
+            <div>
+              <h3>Open a database</h3>
+              <p>Run <code>npx sqlite-studio ./app.db</code> from any project directory.</p>
+            </div>
+          </li>
+          <li class="step">
+            <span class="step-index">02</span>
+            <div>
+              <h3>Browse &amp; query</h3>
+              <p>Inspect tables, edit rows inline, or run SQL queries in your browser.</p>
+            </div>
+          </li>
+          <li class="step">
+            <span class="step-index">03</span>
+            <div>
+              <h3>Export or diagnose</h3>
+              <p>Export results as CSV, JSON, or SQL and run integrity checks or WAL checkpoints.</p>
+            </div>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="section" id="cli">
+      <div class="container">
+        <h2>CLI Options</h2>
+        <div class="table-wrap">
+          <table class="cli-table">
+            <thead>
+              <tr>
+                <th scope="col">Flag</th>
+                <th scope="col">Behavior</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>-d, --db &lt;path&gt;</code></td>
+                <td>SQLite database file to open (repeatable)</td>
+              </tr>
+              <tr>
+                <td><code>-p, --port &lt;number&gt;</code></td>
+                <td>Port to listen on (default: 4983)</td>
+              </tr>
+              <tr>
+                <td><code>-H, --host &lt;address&gt;</code></td>
+                <td>Bind address (default: 127.0.0.1)</td>
+              </tr>
+              <tr>
+                <td><code>-r, --readonly</code></td>
+                <td>Open database(s) in read-only mode</td>
+              </tr>
+              <tr>
+                <td><code>--create</code></td>
+                <td>Create missing database file when path is specified</td>
+              </tr>
+              <tr>
+                <td><code>--no-open</code></td>
+                <td>Do not open the browser automatically</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="faq">
+      <div class="container">
+        <h2>FAQ</h2>
+        <div class="faq-list">
+          <details>
+            <summary>What Node.js version is required?</summary>
+            <p>Node.js 22.13.0 or newer, using the built-in node:sqlite module.</p>
+          </details>
+          <details>
+            <summary>Does it install native C++ addons?</summary>
+            <p>No. sqlite-studio has zero runtime dependencies and requires no native compilation.</p>
+          </details>
+          <details>
+            <summary>Can I open a database in read-only mode?</summary>
+            <p>Yes. Pass -r or --readonly to prevent any write operations.</p>
+          </details>
+          <details>
+            <summary>What license does it use?</summary>
+            <p>Released under the MIT License.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>v0.1.0 · MIT License · Built by rgdlr</span>
+      <div class="footer-links">
+        <a href="https://github.com/rgdlr/sqlite-studio" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://www.npmjs.com/package/sqlite-studio" target="_blank" rel="noopener noreferrer">npm</a>
+        <a href="https://github.com/rgdlr/sqlite-studio/issues" target="_blank" rel="noopener noreferrer">Issues</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const copyButtons = document.querySelectorAll('[data-copy-target]');
+    const copyStatus = document.getElementById('copy-status');
+    const menuToggle = document.querySelector('.menu-toggle');
+    const siteMenu = document.getElementById('site-menu');
+
+    copyButtons.forEach((button) => {
+      button.addEventListener('click', async () => {
+        const target = document.getElementById(button.dataset.copyTarget);
+        if (!target || !navigator.clipboard) return;
+        try {
+          await navigator.clipboard.writeText(target.textContent.trim());
+          button.textContent = 'Copied';
+          button.dataset.copied = 'true';
+          if (copyStatus) copyStatus.textContent = 'Copied to clipboard';
+          setTimeout(() => {
+            button.textContent = 'Copy';
+            delete button.dataset.copied;
+            if (copyStatus) copyStatus.textContent = '';
+          }, 1600);
+        } catch {
+          if (copyStatus) copyStatus.textContent = 'Copy failed';
+        }
+      });
+    });
+
+    if (menuToggle && siteMenu) {
+      const closeMenu = () => {
+        siteMenu.hidden = true;
+        menuToggle.setAttribute('aria-expanded', 'false');
+        menuToggle.focus();
+      };
+
+      menuToggle.addEventListener('click', () => {
+        if (siteMenu.hidden) {
+          siteMenu.hidden = false;
+          menuToggle.setAttribute('aria-expanded', 'true');
+          const firstLink = siteMenu.querySelector('a');
+          if (firstLink) firstLink.focus();
+        } else {
+          closeMenu();
+        }
+      });
+
+      siteMenu.addEventListener('click', (event) => {
+        if (event.target === siteMenu || event.target.closest('a')) {
+          closeMenu();
+        }
+      });
+
+      document.addEventListener('click', (event) => {
+        if (!siteMenu.hidden && !siteMenu.contains(event.target) && !menuToggle.contains(event.target)) {
+          closeMenu();
+        }
+      });
+
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && !siteMenu.hidden) {
+          closeMenu();
+        }
+      });
+    }
+  </script>
+</body>
+</html>
