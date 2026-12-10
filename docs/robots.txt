@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://rgdlr.github.io/sqlite-studio/sitemap.xml
