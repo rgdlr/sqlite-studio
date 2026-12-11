@@ -1,32 +1,51 @@
 # sqlite-studio
 
-Ultra-lightweight, zero-runtime-dependency SQLite studio CLI and web UI powered by Node.js built-in `node:sqlite`.
+Zero-dependency SQLite CLI and web UI powered by Node.js built-in `node:sqlite`.
 
-## Features
+Requires **Node.js `>=22.13.0`**.
 
-- **Data Browser**: Paginated grid, quick search, structured filters, sorting, inline editing, row insertion, bulk delete, foreign-key lookup, and BLOB/JSON inspection.
-- **Schema & Structure**: Create/drop tables and views, add/edit/drop columns, manage indexes, inspect foreign keys, and view generated DDL.
-- **SQL Console**: Multi-tab SQL editor with syntax highlighting, autocomplete, query history, and tabular/JSON results.
-- **Import & Export**: Import CSV/JSON into existing or new tables with column mapping and preview; export tables or query results as CSV, JSON, or SQL.
-- **Database Diagnostics**: Inspect file/WAL sizes, `PRAGMA` settings, and run `integrity_check`, `VACUUM`, `ANALYZE`, or WAL checkpoints.
-
-## Requirements
-
-- Node.js `>=22.13.0`
-
-## Usage
+## Quick Start
 
 ```bash
+npx sqlite-studio ./app.db
+```
+
+Open multiple databases or run in read-only mode:
+
+```bash
+npx sqlite-studio -d ./app.db -d ./analytics.db --port 4983 --readonly
+```
+
+## Capabilities
+
+- **Data Browser** — Paginated grid, quick search, structured filters, sorting, inline editing, row insertion, bulk delete, foreign-key lookup, and BLOB/JSON inspection.
+- **Schema & DDL** — Create/drop tables and views, manage columns and indexes, inspect foreign keys, and view generated DDL.
+- **SQL Console** — Multi-tab editor with syntax highlighting, autocomplete, query history, and tabular/JSON results.
+- **Import & Export** — Import CSV/JSON with column mapping and preview; export tables or query results as CSV, JSON, or SQL.
+- **Diagnostics** — Inspect file/WAL sizes and `PRAGMA` settings; run `integrity_check`, `VACUUM`, `ANALYZE`, and WAL checkpoints.
+
+## CLI Options
+
+```text
 npx sqlite-studio [path] [options]
 ```
 
-### Options
+<details>
+<summary>All CLI flags and defaults</summary>
 
-- `-d, --db <path>`: SQLite database file to open (repeatable)
-- `-p, --port <number>`: Port to listen on (default: `4983`)
-- `-H, --host <address>`: Bind address (default: `127.0.0.1`)
-- `-r, --readonly`: Open database(s) in read-only mode
-- `--create`: Create missing database file when path is specified
-- `--no-open`: Do not open the browser automatically
-- `-h, --help`: Show help
-- `-v, --version`: Show version
+| Flag | Description | Default |
+| --- | --- | --- |
+| `-d, --db <path>` | SQLite database file to open (repeatable) | — |
+| `-p, --port <number>` | Port to listen on | `4983` |
+| `-H, --host <address>` | Bind address | `127.0.0.1` |
+| `-r, --readonly` | Open databases in read-only mode | `false` |
+| `--create` | Create missing database files passed via `[path]` or `--db` | `false` |
+| `--no-open` | Do not automatically open the browser | `false` |
+| `-h, --help` | Show help message | — |
+| `-v, --version` | Show version number | — |
+
+</details>
+
+## Links & License
+
+[Website](https://rgdlr.github.io/sqlite-studio/) · [npm](https://www.npmjs.com/package/sqlite-studio) · [Issues](https://github.com/rgdlr/sqlite-studio/issues) · [MIT License](./LICENSE)
